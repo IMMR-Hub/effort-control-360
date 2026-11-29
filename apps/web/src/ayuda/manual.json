@@ -84,7 +84,15 @@
     },
     {
      "tipo": "parrafo",
-     "texto": "Está a la izquierda: Panel general, Seguimiento, Clientes, Documentos / IVA, Vencimientos, Faltantes, Balances, SIGA / Conciliación, Liquidaciones, IVA, Alertas, Horas, Equipo, Reglas y (solo dirección) Eventos. Abajo de todo, <b>«Cerrar sesión»</b>."
+     "texto": "Está a la izquierda: Panel general, Seguimiento, Clientes, Documentos / IVA, Vencimientos, Faltantes, Balances, SIGA / Conciliación, Liquidaciones, IVA, Alertas, Horas, Equipo, Reglas y (solo dirección) Eventos, y después Ayuda. Abajo de todo, <b>«Cerrar sesión»</b>."
+    },
+    {
+     "tipo": "subtitulo",
+     "texto": "La ayuda"
+    },
+    {
+     "tipo": "parrafo",
+     "texto": "<b>«Ayuda»</b> en el menú tiene el buscador <b>«¿Cómo hago…?»</b> y todo este manual. El botón <b>«?»</b>, arriba a la derecha de cualquier pantalla, abre la explicación de esa pantalla sin salir de ella. Si no encontrás lo que buscás, preguntale a Laura o Lili."
     },
     {
      "tipo": "subtitulo",
@@ -1309,7 +1317,11 @@
     "8-preguntas-frecuentes-no-veo-un-cliente-que-llevo",
     "8-preguntas-frecuentes-puedo-romper-algo",
     "8-preguntas-frecuentes-el-sistema-le-manda-correos-a-los-clientes",
-    "8-preguntas-frecuentes-me-olvide-la-contrasena-o-cambie-de-celular"
+    "8-preguntas-frecuentes-me-olvide-la-contrasena-o-cambie-de-celular",
+    "8-preguntas-frecuentes-un-comprobante-tiene-una-diferencia-de-pocos-guaranies-es-un-problema",
+    "8-preguntas-frecuentes-en-seguimiento-recordar-el-le-manda-un-aviso-a-alguien",
+    "8-preguntas-frecuentes-necesito-pedirle-algo-a-direccion-como-lo-hago",
+    "8-preguntas-frecuentes-el-panel-me-muestra-numeros-de-todos-los-clientes-puedo-ver-solo-uno"
    ]
   }
  ],
@@ -1551,6 +1563,34 @@
    "tipo": "pregunta",
    "titulo": "Me olvidé la contraseña o cambié de celular.",
    "texto": "Avisale a Daniel."
+  },
+  {
+   "id": "8-preguntas-frecuentes-un-comprobante-tiene-una-diferencia-de-pocos-guaranies-es-un-problema",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?",
+   "texto": "Si la diferencia es de hasta 20 guaraníes, el sistema la toma como redondeo del proveedor y no la cuenta como riesgo de multa. Si pasa de 20 guaraníes (21 o más), te avisa y una persona de dirección decide qué hacer con ese comprobante. Lo que queda dentro de los 20 guaraníes no se borra: sigue guardado, solo deja de contar como riesgo."
+  },
+  {
+   "id": "8-preguntas-frecuentes-en-seguimiento-recordar-el-le-manda-un-aviso-a-alguien",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "En Seguimiento, ¿«Recordar el» le manda un aviso a alguien?",
+   "texto": "No. «Recordar el» es solo una marca en esa pantalla y nada más. No manda ningún correo ni mensaje, ni a vos ni al cliente."
+  },
+  {
+   "id": "8-preguntas-frecuentes-necesito-pedirle-algo-a-direccion-como-lo-hago",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "Necesito pedirle algo a dirección. ¿Cómo lo hago?",
+   "texto": "Vos no cargás pedidos: los crea dirección. Los tuyos los ves en Seguimiento → Equipo, con las respuestas. Si necesitás algo, avisale a dirección y lo cargan ahí."
+  },
+  {
+   "id": "8-preguntas-frecuentes-el-panel-me-muestra-numeros-de-todos-los-clientes-puedo-ver-solo-uno",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?",
+   "texto": "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y cada tarjeta te lleva a su pantalla con el mismo filtro ya puesto."
   }
  ]
 }

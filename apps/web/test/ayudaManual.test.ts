@@ -83,4 +83,16 @@ describe('manual.json (lo genera generar_pdfs.py)', () => {
   it('el aviso dice que no se edita a mano', () => {
     expect(manual.aviso).toBe('Generado por docs/manual/herramientas/generar_pdfs.py — no editar a mano.');
   });
+
+  it('trae las preguntas frecuentes reales nuevas', () => {
+    const preguntas = manual.entradas.filter((e) => e.tipo === 'pregunta').map((e) => e.titulo);
+    expect(preguntas.length).toBeGreaterThanOrEqual(8);
+    expect(manual.entradas.some((e) => /20 guaraníes/.test(e.texto))).toBe(true);
+  });
+
+  it('la sección 3 explica la Ayuda y el botón «?»', () => {
+    const s3 = manual.secciones.find((x) => x.titulo.startsWith('3.'))!;
+    expect(JSON.stringify(s3.bloques)).toMatch(/«Ayuda»/);
+    expect(JSON.stringify(s3.bloques)).toMatch(/«\?»/);
+  });
 });
