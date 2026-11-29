@@ -24,7 +24,7 @@ function textosDe(bloques: readonly BloqueDeAyuda[]): string[] {
 
 describe('manual.json (lo genera generar_pdfs.py)', () => {
   it('cada pantalla del menú tiene al menos una sección', () => {
-    for (const enlace of ENLACES.filter((e) => (e.id as string) !== 'ayuda')) {
+    for (const enlace of ENLACES.filter((e) => e.id !== 'ayuda')) {
       expect(
         manual.secciones.some((s) => s.pantalla === enlace.id),
         enlace.id,

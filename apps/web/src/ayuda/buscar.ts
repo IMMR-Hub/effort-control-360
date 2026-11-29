@@ -164,6 +164,11 @@ function palabrasDeConsulta(consulta: string): string[] {
   return palabrasDe(normalizar(consulta)).filter((p) => !PALABRAS_VACIAS.has(p));
 }
 
+/** La consulta trae al menos una palabra que sirve para buscar (no solo «cómo hago»). */
+export function tienePalabrasUtiles(consulta: string): boolean {
+  return palabrasDeConsulta(consulta).length > 0;
+}
+
 function puntajeDe(unidad: Unidad, palabras: readonly string[]): number {
   let total = 0;
   for (const palabra of palabras) {
