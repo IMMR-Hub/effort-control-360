@@ -108,4 +108,46 @@ describe('navegación del Panel a Seguimiento', { timeout: 40_000 }, () => {
       expect(screen.getByRole('tab', { name: 'Clientes' })).toHaveAttribute('aria-selected', 'true');
     });
   });
+
+  it('la tarjeta «Pendientes de seguimiento» abre Pendientes con el mismo cliente del Panel', async () => {
+    const GARSO = { id: 'cli-garso', nombre: 'GARSO S.A.', activo: true };
+    const OTRO = { id: 'cli-otro', nombre: 'OTRO S.A.', activo: true };
+    const item = (id: string, titulo: string, clienteId: string | null, tipo: 'EQUIPO' | 'CLIENTE' = 'CLIENTE') => ({
+      tipo,
+      id,
+      prioridad: 'MEDIA',
+      recordarEl: null,
+      creadoEn: '2026-11-20T12:00:00.000Z',
+      estado: tipo === 'EQUIPO' ? 'ABIERTO' : 'ABIERTA',
+      titulo,
+      deQuien: 'Alguien',
+      clienteId,
+      periodo: null,
+      solicitanteUsuarioId: tipo === 'EQUIPO' ? 'u-ana' : null,
+      derivadoASoporte: false,
+    });
+    mock.mockDeRuta('GET /api/v1/clientes', () => respuestaJson({ clientes: [GARSO, OTRO] }));
+    mock.mockDeRuta('GET /api/v1/usuarios', () => respuestaJson({ usuarios: [] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      respuestaJson({
+        items: [
+          item('s1', 'Solicitud de GARSO', 'cli-garso'),
+          item('s2', 'Solicitud de OTRO', 'cli-otro'),
+          item('p1', 'Pedido sin cliente', null, 'EQUIPO'),
+        ],
+        resumen: { total: 3, criticos: 0, vencidos: 0 },
+      }),
+    );
+    await montarAplicacion();
+    fireEvent.change(await screen.findByLabelText('Cliente'), { target: { value: 'cli-garso' } });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver los pendientes de seguimiento' }));
+
+    // El filtro sobrevive al remontaje de Seguimiento por `pestana`: se ve lo mismo que contó la tarjeta.
+    expect(await screen.findByText('Solicitud de GARSO')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Pendientes' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByText('Solicitud de OTRO')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pedido sin cliente')).not.toBeInTheDocument();
+    expect(screen.getByText('Mostrando solo los pendientes de GARSO S.A..')).toBeVisible();
+  });
 });

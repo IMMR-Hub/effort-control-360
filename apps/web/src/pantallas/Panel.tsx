@@ -31,6 +31,7 @@ import {
   hoyEnParaguay,
   periodosDelRango,
   rangoDelFiltro,
+  resumirPendientes,
   type FiltroDeFechas,
 } from '@effort/core';
 
@@ -59,8 +60,9 @@ import {
   type VencimientoPresentado,
 } from '../api/vencimientos.js';
 import { listarSolicitudesPorPeriodo, type SolicitudDocumentacion } from '../api/solicitudes.js';
-import { listarPendientes, type ResumenDePendientes } from '../api/seguimiento.js';
+import { listarPendientes, type ItemDeBandeja } from '../api/seguimiento.js';
 import type { PestanaDeSeguimiento } from './Seguimiento.js';
+import { coincideConElCliente, coincideConElColaborador } from './seguimiento/comun.js';
 import { listarBalances, type Balance } from '../api/balances.js';
 import { listarLiquidaciones, type Liquidacion } from '../api/liquidaciones.js';
 import type { FiltroDeNivel } from '../ui/etiquetas.js';
@@ -183,7 +185,8 @@ function pedirDatosDelPanel(periodos: readonly string[]) {
     // Un error de este pedido no tumba el Panel: el indicador muestra «—».
     Promise.resolve()
       .then(listarPendientes)
-      .then((r) => r.resumen)
+      // Los items, no el resumen: el Panel los recorta con sus filtros y cuenta con `resumirPendientes`.
+      .then((r) => r.items)
       .catch((): null => null),
   ]);
 }
@@ -234,7 +237,7 @@ export default function Panel({
   const [solicitudes, setSolicitudes] = useState<readonly SolicitudDocumentacion[]>([]);
   const [balances, setBalances] = useState<readonly Balance[]>([]);
   const [liquidaciones, setLiquidaciones] = useState<readonly Liquidacion[]>([]);
-  const [pendientes, setPendientes] = useState<ResumenDePendientes | null>(null);
+  const [itemsDePendientes, setItemsDePendientes] = useState<readonly ItemDeBandeja[] | null>(null);
 
   async function recargar() {
     setCargando(true);
@@ -246,7 +249,7 @@ export default function Panel({
         { alertas: listaDeAlertas },
         porPeriodo,
         { presentados: listaDePresentados },
-        resumenDePendientes,
+        itemsPendientes,
       ] = await pedirDatosDelPanel(periodos);
       setClientes(listaDeClientes);
       setVencimientos(radar.vencimientos);
@@ -255,7 +258,7 @@ export default function Panel({
       setBalances(porPeriodo.flatMap(([, b]) => b.balances));
       setLiquidaciones(porPeriodo.flatMap(([, , l]) => l.liquidaciones));
       setPresentados(listaDePresentados);
-      setPendientes(resumenDePendientes);
+      setItemsDePendientes(itemsPendientes);
     } catch (motivo) {
       setError(motivo instanceof ErrorDeApi ? motivo.message : 'No se pudo conectar con el servidor.');
     } finally {
@@ -277,6 +280,18 @@ export default function Panel({
   const colaborador = useFiltroDeColaborador(filtroDeCliente, setFiltroDeCliente);
   const delFiltro = <T extends { readonly clienteId: string | null }>(lista: readonly T[]) =>
     lista.filter((x) => coincideConCliente(x.clienteId, filtroDeCliente) && coincideConColaborador(x.clienteId, colaborador));
+
+  // Misma regla de «crítico» y «recordatorio vencido» que la pestaña Pendientes (`resumirPendientes`), sobre lo que
+  // dejan pasar los filtros del Panel. `null` = el pedido falló: «—», nunca un 0.
+  const pendientes =
+    itemsDePendientes === null
+      ? null
+      : resumirPendientes(
+          itemsDePendientes.filter(
+            (item) => coincideConElCliente(item, filtroDeCliente) && coincideConElColaborador(item, colaborador),
+          ),
+          new Date(),
+        );
 
   const clientesVisibles = clientes.filter(
     (c) => c.activo && coincideConCliente(c.id, filtroDeCliente) && coincideConColaborador(c.id, colaborador),
@@ -422,7 +437,7 @@ export default function Panel({
     return (
       <main className="mx-auto max-w-[86rem] space-y-5 px-5 py-6" aria-busy="true" aria-label="Cargando panel general">
         <div className="esqueleto h-16 max-w-2xl rounded" />
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 9 }, (_, i) => <IndicadorEsqueleto key={i} />)}
         </section>
         <div className="grid gap-5 lg:grid-cols-2">
@@ -469,7 +484,7 @@ export default function Panel({
         </div>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores generales">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Indicadores generales">
         <IndicadorAnimado etiqueta="Clientes activos"
           onIr={irA ? () => irA('clientes') : null}
           irEtiqueta="Ver los clientes" valor={clientesActivos} tono="proceso" icono={Users} retardoMs={0} />
@@ -508,8 +523,9 @@ export default function Panel({
         />
         <IndicadorAnimado
           etiqueta="Pendientes de seguimiento"
-          // Lo que le toca a quien mira, ya recortado por el servidor según su rol: no depende de los filtros del Panel.
-          onIr={irA ? () => irA('seguimiento', { pestana: 'pendientes' }) : null}
+          // Lo que le toca a quien mira (el servidor ya lo recorta por rol), más los filtros del Panel: Pendientes
+          // abre con el mismo cliente y colaborador, así que muestra lo que esta tarjeta contó.
+          onIr={irA ? () => irA('seguimiento', { ...filtrosDelPanel, pestana: 'pendientes' }) : null}
           irEtiqueta="Ver los pendientes de seguimiento"
           valor={pendientes ? pendientes.total : null}
           detalle={

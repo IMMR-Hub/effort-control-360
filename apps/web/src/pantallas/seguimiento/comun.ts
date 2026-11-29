@@ -14,8 +14,10 @@ import {
 
 import { ErrorDeApi } from '../../api/cliente.js';
 import type { SolicitudDocumentacion } from '../../api/solicitudes.js';
-import type { CanalDePedido, EstadoDePedido, Prioridad } from '../../api/seguimiento.js';
+import type { CanalDePedido, EstadoDePedido, ItemDeBandeja, Prioridad } from '../../api/seguimiento.js';
 import type { Usuario } from '../../api/usuarios.js';
+import { coincideConCliente, type FiltroDeCliente } from '../../ui/FiltroDeCliente.js';
+import { coincideConColaborador, type FiltroDeColaborador } from '../../ui/FiltroDeColaborador.js';
 
 /**
  * Los roles que la matriz deja escribir en Seguimiento: abrir solicitudes,
@@ -162,4 +164,21 @@ export function antiguedad(creadoEn: string, ahora: Date): string {
   const dias = diasEntre(hoyEnParaguay(new Date(creadoEn)), hoyEnParaguay(ahora));
   if (dias <= 0) return 'hoy';
   return dias === 1 ? '1 día' : `${dias} días`;
+}
+
+/**
+ * Filtro por colaborador (§5.3 bis): un pedido del equipo, por quién lo pidió;
+ * una solicitud a un cliente, por la cartera de esa persona, como en «Clientes».
+ * La usan la pestaña «Pendientes» y la tarjeta del Panel: tienen que contar lo mismo.
+ */
+export function coincideConElColaborador(item: ItemDeBandeja, filtro: FiltroDeColaborador): boolean {
+  if (filtro.cartera === null) return true;
+  return item.tipo === 'EQUIPO'
+    ? item.solicitanteUsuarioId === filtro.colaboradorId
+    : coincideConColaborador(item.clienteId, filtro);
+}
+
+/** Filtro por cliente: un pedido del equipo sin cliente no coincide con ningún cliente elegido. */
+export function coincideConElCliente(item: ItemDeBandeja, filtro: FiltroDeCliente): boolean {
+  return coincideConCliente(item.clienteId, filtro);
 }

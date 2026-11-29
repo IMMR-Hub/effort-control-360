@@ -106,6 +106,7 @@ export default function Seguimiento({
       >
         {pestana === 'pendientes' && (
           <Pendientes
+            {...clientesProps}
             alAbrirPedido={(id) => {
               setPestana('equipo');
               setPedidoAAbrir(id);

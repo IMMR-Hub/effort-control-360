@@ -20,13 +20,17 @@ import {
   type ResumenDePendientes,
 } from '../../api/seguimiento.js';
 import { useSesion } from '../../contexts/SesionContext.js';
-import { TODOS_LOS_CLIENTES } from '../../ui/FiltroDeCliente.js';
+import { listarClientes, type Cliente } from '../../api/clientes.js';
+import {
+  FiltroDeClienteSelector,
+  TODOS_LOS_CLIENTES,
+  nombreDelClienteFiltrado,
+  type FiltroDeCliente,
+} from '../../ui/FiltroDeCliente.js';
 import {
   FiltroDeColaboradorSelector,
-  coincideConColaborador,
   sufijoDeColaborador,
   useFiltroDeColaborador,
-  type FiltroDeColaborador,
 } from '../../ui/FiltroDeColaborador.js';
 import { AccionesDePedido, AccionesDeSolicitud } from './AccionesRapidas.js';
 import {
@@ -34,6 +38,8 @@ import {
   OPCIONES_PRIORIDAD,
   ROLES_QUE_ABREN,
   antiguedad,
+  coincideConElCliente,
+  coincideConElColaborador,
   destinatariosPosibles,
   etiquetaDeEstado,
   formatearDia,
@@ -48,20 +54,6 @@ const OPCIONES_TIPO = [
 
 const OPCIONES_FILTRO_PRIORIDAD = [{ valor: '', etiqueta: 'Todas' }, ...OPCIONES_PRIORIDAD];
 
-/**
- * Filtro por colaborador (§5.3 bis): un pedido del equipo, por quién lo pidió;
- * una solicitud a un cliente, por la cartera de esa persona, como en «Clientes».
- */
-function coincideConElColaborador(item: ItemDeBandeja, filtro: FiltroDeColaborador): boolean {
-  if (filtro.cartera === null) return true;
-  return item.tipo === 'EQUIPO'
-    ? item.solicitanteUsuarioId === filtro.colaboradorId
-    : coincideConColaborador(item.clienteId, filtro);
-}
-
-/** Pendientes no tiene filtro de cliente: el del colaborador nunca tiene que corregirlo. */
-const sinCambioDeCliente = () => undefined;
-
 function resumenEnTexto(resumen: ResumenDePendientes): string {
   const abiertos = `${resumen.total} ${resumen.total === 1 ? 'abierto' : 'abiertos'}`;
   const criticos = `${resumen.criticos} ${resumen.criticos === 1 ? 'crítico' : 'críticos'}`;
@@ -70,14 +62,22 @@ function resumenEnTexto(resumen: ResumenDePendientes): string {
 
 export default function Pendientes({
   alAbrirPedido,
+  clienteInicial = TODOS_LOS_CLIENTES,
+  colaboradorInicial,
 }: {
   /** Lleva a la pestaña «Equipo» con ese pedido abierto. */
   readonly alAbrirPedido?: (pedidoId: string) => void;
+  /** El cliente que venía elegido en el Panel, si se llegó desde su tarjeta de pendientes. */
+  readonly clienteInicial?: string;
+  /** El colaborador que venía elegido en el Panel. */
+  readonly colaboradorInicial?: string;
 } = {}) {
   const { sesion } = useSesion();
   const puedeEscribir = ROLES_QUE_ABREN.has(sesion?.rol ?? '');
+  const [filtroDeCliente, setFiltroDeCliente] = useState<FiltroDeCliente>(clienteInicial);
   // Solo dirección ve el selector (lo decide el propio filtro); su lista del equipo sirve también para «Derivar».
-  const colaborador = useFiltroDeColaborador(TODOS_LOS_CLIENTES, sinCambioDeCliente);
+  const colaborador = useFiltroDeColaborador(filtroDeCliente, setFiltroDeCliente, colaboradorInicial);
+  const [clientes, setClientes] = useState<readonly Cliente[]>([]);
   const destinatarios = useMemo(() => destinatariosPosibles(colaborador.colaboradores), [colaborador.colaboradores]);
 
   const [datos, setDatos] = useState<{ items: readonly ItemDeBandeja[]; resumen: ResumenDePendientes } | null>(null);
@@ -101,6 +101,19 @@ export default function Pendientes({
       vigente = false;
     };
   }, [recarga]);
+
+  useEffect(() => {
+    let vigente = true;
+    listarClientes()
+      // Sin la lista el selector queda sin opciones, pero el filtro que llegó del Panel sigue valiendo y se puede quitar.
+      .then(({ clientes: lista }) => {
+        if (vigente) setClientes(lista);
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   const recargar = () => setRecarga((n) => n + 1);
 
@@ -126,9 +139,11 @@ export default function Pendientes({
     (item) =>
       (tipo === '' || item.tipo === tipo) &&
       (prioridad === '' || item.prioridad === prioridad) &&
+      coincideConElCliente(item, filtroDeCliente) &&
       coincideConElColaborador(item, colaborador),
   );
   const filtrado = visibles.length !== datos.items.length;
+  const clienteFiltrado = nombreDelClienteFiltrado(filtroDeCliente, clientes);
   const columnas = puedeEscribir ? 8 : 7;
 
   return (
@@ -144,10 +159,17 @@ export default function Pendientes({
       <Tarjeta>
         <EncabezadoTarjeta
           titulo="Todo lo abierto"
-          descripcion={`${resumenEnTexto(datos.resumen)}${filtrado ? ` · con estos filtros se ven ${visibles.length}` : ''}${sufijoDeColaborador(colaborador)}`}
+          descripcion={`${resumenEnTexto(datos.resumen)}${filtrado ? ` · con estos filtros se ven ${visibles.length}` : ''}${sufijoDeColaborador(colaborador)}${clienteFiltrado ? ` · cliente: ${clienteFiltrado}` : ''}`}
           acciones={
             <div className="flex flex-wrap items-end gap-3">
               <FiltroDeColaboradorSelector id="filtroColaboradorPendientes" filtro={colaborador} />
+              <FiltroDeClienteSelector
+                id="filtroClientePendientes"
+                clientes={clientes}
+                valor={filtroDeCliente}
+                onCambiar={setFiltroDeCliente}
+                cartera={colaborador.cartera}
+              />
               <CampoSelect
                 id="filtroTipoPendientes"
                 etiqueta="Tipo"
@@ -165,6 +187,18 @@ export default function Pendientes({
             </div>
           }
         />
+        {clienteFiltrado && (
+          <p className="flex flex-wrap items-center gap-3 border-b border-borde px-5 py-2 text-sm text-tinta-suave">
+            <span>Mostrando solo los pendientes de {clienteFiltrado}.</span>
+            <button
+              type="button"
+              className="underline underline-offset-2 hover:text-tinta"
+              onClick={() => setFiltroDeCliente(TODOS_LOS_CLIENTES)}
+            >
+              Quitar el filtro de cliente
+            </button>
+          </p>
+        )}
         {error && <p className="border-b border-borde px-5 py-2 text-sm text-critico">{error}</p>}
         <Tabla etiqueta="Pendientes de seguimiento">
           <thead>

@@ -116,10 +116,42 @@ const LIQUIDACION_PENDIENTE = {
   respuesta: null,
 };
 
-const RESUMEN_DE_PENDIENTES = { total: 5, criticos: 2, vencidos: 1 };
+/** Una fila de la bandeja de pendientes: por defecto, una solicitud MEDIA de GARSO sin recordatorio. */
+function unPendiente(datos: Record<string, unknown> = {}) {
+  return {
+    tipo: 'CLIENTE',
+    id: 'sol-x',
+    prioridad: 'MEDIA',
+    recordarEl: null,
+    creadoEn: '2026-04-01T12:00:00.000Z',
+    estado: 'ABIERTA',
+    titulo: 'Documentación 2026-04',
+    deQuien: 'GARSO S.A.',
+    clienteId: 'cli-garso',
+    periodo: '2026-04',
+    solicitanteUsuarioId: null,
+    derivadoASoporte: false,
+    ...datos,
+  };
+}
 
-function conPendientes(resumen: { total: number; criticos: number; vencidos: number } = RESUMEN_DE_PENDIENTES) {
-  mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () => respuestaJson({ items: [], resumen }));
+/** 5 abiertos, 2 críticos y 1 con recordatorio vencido. */
+const PENDIENTES_DE_EJEMPLO = [
+  unPendiente({ id: 'a', prioridad: 'CRITICA', recordarEl: '2000-01-01' }),
+  unPendiente({ id: 'b', prioridad: 'CRITICA' }),
+  unPendiente({ id: 'c' }),
+  unPendiente({ id: 'd' }),
+  unPendiente({ id: 'e' }),
+];
+
+/**
+ * El `resumen` del servidor va a propósito con números que no son los de los items: el Panel cuenta él mismo,
+ * sobre los items y con sus filtros, así que ese resumen no tiene que influir.
+ */
+function conPendientes(items: readonly unknown[] = PENDIENTES_DE_EJEMPLO) {
+  mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+    respuestaJson({ items, resumen: { total: 99, criticos: 99, vencidos: 99 } }),
+  );
 }
 
 let mock: ReturnType<typeof crearFetchMock>;
@@ -137,7 +169,7 @@ afterEach(() => {
 async function montar(
   rol: string = 'direccion',
   datos: { vencimientos?: readonly unknown[]; alertas?: readonly unknown[]; clientes?: readonly unknown[] } = {},
-  opciones: { conPrecarga?: boolean } = {},
+  opciones: { conPrecarga?: boolean; irA?: (pantalla: string, opciones?: unknown) => void } = {},
 ) {
   mock.mockDeRuta('GET /api/v1/yo', () =>
     respuestaJson({ usuarioId: 'u1', rol, veTodosLosClientes: true, cantidadDeClientesAsignados: 0 }),
@@ -181,7 +213,7 @@ async function montar(
 
   render(
     <ProveedorDeSesion {...(opciones.conPrecarga ? { precarga: precargarPanel } : {})}>
-      {opciones.conPrecarga ? <ConSesion /> : <Panel />}
+      {opciones.conPrecarga ? <ConSesion /> : <Panel {...(opciones.irA ? { irA: opciones.irA as never } : {})} />}
     </ProveedorDeSesion>,
   );
 
@@ -599,7 +631,7 @@ describe('panel general', () => {
     });
 
     it('muestra los pendientes de seguimiento con críticos y vencidos', async () => {
-      conPendientes({ total: 5, criticos: 2, vencidos: 1 });
+      conPendientes();
       await montar();
       const tarjeta = (await screen.findByText('Pendientes de seguimiento')).closest('div')!;
       expect(tarjeta.textContent).toContain('5');
@@ -616,7 +648,7 @@ describe('panel general', () => {
     });
 
     it('sin críticos la tarjeta no se destaca', async () => {
-      conPendientes({ total: 3, criticos: 0, vencidos: 0 });
+      conPendientes([unPendiente({ id: 'a' }), unPendiente({ id: 'b' }), unPendiente({ id: 'c' })]);
       await montar();
       const sinCriticos = (await screen.findByText('Pendientes de seguimiento')).closest('div')!;
       expect(sinCriticos.className).not.toContain('border-critico-borde');
@@ -624,7 +656,7 @@ describe('panel general', () => {
     });
 
     it('con críticos, la tarjeta lleva el borde de destacado', async () => {
-      conPendientes({ total: 5, criticos: 2, vencidos: 1 });
+      conPendientes();
       await montar();
       const conCriticos = (await screen.findByText('Pendientes de seguimiento')).closest('div')!;
       expect(conCriticos.className).toContain('border-critico-borde');
@@ -645,11 +677,110 @@ describe('panel general', () => {
     });
 
     it('con un solo crítico usa el singular', async () => {
-      conPendientes({ total: 1, criticos: 1, vencidos: 1 });
+      conPendientes([unPendiente({ prioridad: 'CRITICA', recordarEl: '2000-01-01' })]);
       await montar();
       const tarjeta = (await screen.findByText('Pendientes de seguimiento')).closest('div')!;
       expect(tarjeta.textContent).toContain('1 crítico · 1 con recordatorio vencido');
       expect(tarjeta.textContent).not.toContain('críticos');
+    });
+
+    describe('«Pendientes de seguimiento» sigue los filtros del Panel', { timeout: 60_000 }, () => {
+      const OTRO = { ...GARSO, id: 'cli-otro', nombre: 'OTRO S.A.', ruc: '80000001-1' };
+      const ANA = { id: 'u-ana', nombre: 'Ana', apellido: 'Gómez', activo: true, rol: 'responsable' };
+      const BEA = { id: 'u-bea', nombre: 'Bea', apellido: 'Ríos', activo: true, rol: 'responsable' };
+      // Ana pidió un pedido del equipo (crítico, sin cliente) y tiene a GARSO en su cartera (solicitud vencida);
+      // Bea pidió otro pedido (con cliente OTRO) y tiene a OTRO. Cada filtro cambia la cuenta de una forma distinta.
+      const ITEMS = [
+        unPendiente({ tipo: 'EQUIPO', id: 'ped-ana', prioridad: 'CRITICA', clienteId: null, solicitanteUsuarioId: 'u-ana', deQuien: 'Ana Gómez' }),
+        unPendiente({ id: 'sol-garso', recordarEl: '2000-01-01' }),
+        unPendiente({ tipo: 'EQUIPO', id: 'ped-bea', clienteId: 'cli-otro', solicitanteUsuarioId: 'u-bea', deQuien: 'Bea Ríos' }),
+        unPendiente({ id: 'sol-otro', clienteId: 'cli-otro', deQuien: 'OTRO S.A.' }),
+      ];
+
+      function conEquipo() {
+        mock.mockDeRuta('GET /api/v1/usuarios', () => respuestaJson({ usuarios: [ANA, BEA] }));
+        mock.mockDeRuta('GET /api/v1/usuarios/u-ana/clientes', () => respuestaJson({ clienteIds: ['cli-garso'] }));
+        mock.mockDeRuta('GET /api/v1/usuarios/u-bea/clientes', () => respuestaJson({ clienteIds: ['cli-otro'] }));
+        conPendientes(ITEMS);
+      }
+
+      // El número se anima hasta su valor: se compara el texto entero con `waitFor`, que espera a que llegue.
+      // Montar el Panel entero con la suite completa en paralelo pasa de 8 s: más margen, mismas aserciones.
+      const tarjeta = () => {
+        const etiqueta = screen.getByText('Pendientes de seguimiento');
+        return (etiqueta.closest('button') ?? etiqueta.closest('div'))!.textContent ?? '';
+      };
+      const esperarTarjeta = (total: number, detalle: string) =>
+        waitFor(() => expect(tarjeta()).toBe(`Pendientes de seguimiento${total}${detalle}`), { timeout: 20_000 });
+
+      it('sin filtros cuenta todo lo que trajo el servidor, no el resumen del servidor', async () => {
+        conEquipo();
+        await montar('direccion', { clientes: [GARSO, OTRO] });
+        await esperarTarjeta(4, '1 crítico · 1 con recordatorio vencido');
+      });
+
+      it('con un colaborador elegido cuenta su pedido del equipo y las solicitudes de su cartera, no lo de otros', async () => {
+        conEquipo();
+        await montar('direccion', { clientes: [GARSO, OTRO] });
+        await esperarTarjeta(4, '1 crítico · 1 con recordatorio vencido');
+
+        fireEvent.change(await screen.findByLabelText('Colaborador'), { target: { value: 'u-ana' } });
+
+        // Ana: su pedido (crítico) y la solicitud de GARSO (vencida). Sin el pedido de Bea ni la solicitud de OTRO.
+        await esperarTarjeta(2, '1 crítico · 1 con recordatorio vencido');
+
+        fireEvent.change(screen.getByLabelText('Colaborador'), { target: { value: 'u-bea' } });
+
+        // Bea: su pedido y la solicitud de OTRO. Nada crítico ni vencido.
+        await esperarTarjeta(2, '0 críticos · 0 con recordatorio vencido');
+      });
+
+      it('con un cliente elegido, un pedido del equipo sin cliente no cuenta', async () => {
+        conEquipo();
+        await montar('direccion', { clientes: [GARSO, OTRO] });
+        await esperarTarjeta(4, '1 crítico · 1 con recordatorio vencido');
+
+        fireEvent.change(screen.getByLabelText('Cliente'), { target: { value: 'cli-garso' } });
+
+        // GARSO: solo su solicitud (vencida). El pedido crítico de Ana no tiene cliente: queda afuera.
+        await esperarTarjeta(1, '0 críticos · 1 con recordatorio vencido');
+      });
+
+      it('un solo crítico va en singular y ninguno o varios en plural, también con filtros', async () => {
+        conEquipo();
+        await montar('direccion', { clientes: [GARSO, OTRO] });
+        await esperarTarjeta(4, '1 crítico · 1 con recordatorio vencido');
+
+        fireEvent.change(screen.getByLabelText('Cliente'), { target: { value: 'cli-otro' } });
+
+        // OTRO: el pedido de Bea y la solicitud de OTRO; ninguno crítico (plural con cero), ninguno vencido.
+        await esperarTarjeta(2, '0 críticos · 0 con recordatorio vencido');
+      });
+
+      it('apretar la tarjeta lleva a Pendientes con el mismo cliente y colaborador', async () => {
+        const irA = vi.fn();
+        conEquipo();
+        await montar('direccion', { clientes: [GARSO, OTRO] }, { irA });
+        fireEvent.change(await screen.findByLabelText('Colaborador'), { target: { value: 'u-ana' } });
+        await esperarTarjeta(2, '1 crítico · 1 con recordatorio vencido');
+        fireEvent.change(screen.getByLabelText('Cliente'), { target: { value: 'cli-garso' } });
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Ver los pendientes de seguimiento' }));
+
+        expect(irA).toHaveBeenLastCalledWith('seguimiento', {
+          clienteId: 'cli-garso',
+          colaboradorId: 'u-ana',
+          pestana: 'pendientes',
+        });
+      });
+    });
+
+    it('los indicadores van de a tres por fila', async () => {
+      await montar();
+      const seccion = screen.getByLabelText('Indicadores generales');
+      expect(seccion.className).toContain('lg:grid-cols-3');
+      expect(seccion.className).not.toContain('xl:grid-cols-4');
+      expect(seccion.children).toHaveLength(9);
     });
 
     it('«Documentación pendiente» sigue abriendo Seguimiento en la tabla de clientes', async () => {

@@ -142,7 +142,15 @@ async function montar({
   rol = 'direccion',
   pestana,
   clientes = [],
-}: { rol?: string; pestana?: 'pendientes' | 'clientes' | 'equipo'; clientes?: readonly unknown[] } = {}) {
+  clienteInicial,
+  colaboradorInicial,
+}: {
+  rol?: string;
+  pestana?: 'pendientes' | 'clientes' | 'equipo';
+  clientes?: readonly unknown[];
+  clienteInicial?: string;
+  colaboradorInicial?: string;
+} = {}) {
   const usuarioId = rol === 'direccion' ? 'u-laura' : 'u-ana';
   mock.mockDeRuta('GET /api/v1/yo', () =>
     respuestaJson({ usuarioId, rol, veTodosLosClientes: rol === 'direccion', cantidadDeClientesAsignados: 0 }),
@@ -157,7 +165,11 @@ async function montar({
 
   render(
     <ProveedorDeSesion>
-      {pestana ? <Seguimiento pestanaInicial={pestana} /> : <Seguimiento />}
+      <Seguimiento
+        {...(pestana ? { pestanaInicial: pestana } : {})}
+        {...(clienteInicial ? { clienteInicial } : {})}
+        {...(colaboradorInicial ? { colaboradorInicial } : {})}
+      />
     </ProveedorDeSesion>,
   );
 
@@ -350,6 +362,64 @@ describe('pestaña Pendientes', () => {
     await usuario.selectOptions(screen.getByLabelText('Colaborador'), '');
     expect(screen.getByText('Pedido de Bea')).toBeVisible();
     expect(screen.getByText('Documentación 2026-11 de OTRO S.A.')).toBeVisible();
+  });
+
+  describe('llegando desde el Panel con cliente y colaborador (2026-11-29)', () => {
+    const GARSO = { id: 'cli-garso', nombre: 'GARSO S.A.', activo: true };
+    const OTRO = { id: 'cli-otro', nombre: 'OTRO S.A.', activo: true };
+    const bandejaDeLaLlegada = () =>
+      bandeja([
+        unItem({ id: 'p1', titulo: 'Pedido de Ana sin cliente' }),
+        unItem({ id: 'p2', titulo: 'Pedido de Ana sobre GARSO', clienteId: 'cli-garso' }),
+        unItem({ id: 'p3', titulo: 'Pedido de Bea sobre GARSO', clienteId: 'cli-garso', deQuien: 'Bea Ríos', solicitanteUsuarioId: 'u-bea' }),
+        unaSolicitud('sol-garso', 'cli-garso', 'GARSO S.A.'),
+        unaSolicitud('sol-otro', 'cli-otro', 'OTRO S.A.'),
+      ]);
+
+    it('con un cliente que viene del Panel muestra solo lo de ese cliente, lo dice y se puede quitar', async () => {
+      mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', bandejaDeLaLlegada);
+      await montar({ clientes: [GARSO, OTRO], clienteInicial: 'cli-garso' });
+
+      await screen.findByText('Pedido de Ana sobre GARSO');
+      expect(screen.getByText('Pedido de Bea sobre GARSO')).toBeVisible();
+      expect(screen.getByText('Documentación 2026-11 de GARSO S.A.')).toBeVisible();
+      // Un pedido del equipo sin cliente no es de ningún cliente: no entra.
+      expect(screen.queryByText('Pedido de Ana sin cliente')).not.toBeInTheDocument();
+      expect(screen.queryByText('Documentación 2026-11 de OTRO S.A.')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByText(/con estos filtros se ven 3 · cliente: GARSO S\.A\./)).toBeVisible());
+      expect(screen.getByText('Mostrando solo los pendientes de GARSO S.A..')).toBeVisible();
+
+      await usuario.click(screen.getByRole('button', { name: 'Quitar el filtro de cliente' }));
+
+      expect(screen.getByText('Pedido de Ana sin cliente')).toBeVisible();
+      expect(screen.getByText('Documentación 2026-11 de OTRO S.A.')).toBeVisible();
+      expect(screen.queryByText(/Mostrando solo los pendientes de/)).not.toBeInTheDocument();
+    });
+
+    it('con un colaborador que viene del Panel arranca con el selector en esa persona', async () => {
+      mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', bandejaDeLaLlegada);
+      mock.mockDeRuta('GET /api/v1/usuarios/u-ana/clientes', () => respuestaJson({ clienteIds: ['cli-garso'] }));
+      await montar({ clientes: [GARSO, OTRO], colaboradorInicial: 'u-ana' });
+
+      await waitFor(() => expect(screen.getByLabelText('Colaborador')).toHaveValue('u-ana'));
+      await waitFor(() => expect(screen.getByText(/colaborador: Ana Gómez/)).toBeVisible());
+      expect(screen.getByText('Pedido de Ana sin cliente')).toBeVisible();
+      expect(screen.getByText('Documentación 2026-11 de GARSO S.A.')).toBeVisible();
+      expect(screen.queryByText('Documentación 2026-11 de OTRO S.A.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Pedido de Bea sobre GARSO')).not.toBeInTheDocument();
+    });
+
+    it('con los dos filtros a la vez muestra la intersección', async () => {
+      mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', bandejaDeLaLlegada);
+      mock.mockDeRuta('GET /api/v1/usuarios/u-ana/clientes', () => respuestaJson({ clienteIds: ['cli-garso'] }));
+      await montar({ clientes: [GARSO, OTRO], clienteInicial: 'cli-garso', colaboradorInicial: 'u-ana' });
+
+      await screen.findByText('Pedido de Ana sobre GARSO');
+      await waitFor(() => expect(screen.getByText(/con estos filtros se ven 2 · colaborador: Ana Gómez · cliente: GARSO S\.A\./)).toBeVisible());
+      expect(screen.getByText('Documentación 2026-11 de GARSO S.A.')).toBeVisible();
+      expect(screen.queryByText('Pedido de Bea sobre GARSO')).not.toBeInTheDocument();
+      expect(screen.queryByText('Pedido de Ana sin cliente')).not.toBeInTheDocument();
+    });
   });
 
   it('se filtra por tipo y por prioridad, sin cambiar el orden', async () => {
