@@ -152,9 +152,13 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     y se le dio margen; el subconjunto Seguimiento/Panel/navegación pasó 115/115. **Verificado en pantalla el
     2026-11-29 con la sesión de Daniel:** sobre «PRUEBA — Daniel» → reabrir, «Corregir datos» del asunto, «Quitar
     recordatorio» (28/11 → —) y cancelar de nuevo con motivo; en la bitácora, los 4 eventos con antes y después.
-    **Pendiente:** (1) decisión de Daniel: que la tarjeta del Panel siga los filtros de cliente/colaborador y pasar
-    los indicadores a 3 por fila (la novena, «Presentadas con atraso», queda sola); (2) menores anotados en la
-    revisión final (doble envío, `role="alert"`, tests de componente de Derivar, Elegir fecha, Cerrar solicitud,
+    **Tercera entrega, 2026-11-29 (`dcf3ea2`; Daniel: «si es la mejor opción arranca»):** la tarjeta «Pendientes de
+    seguimiento» sigue los filtros de cliente y colaborador del Panel (misma regla que Pendientes, en
+    `seguimiento/comun.ts`) y abre Pendientes con esos filtros (selector de cliente y «Quitar el filtro de
+    cliente»); indicadores 3 por fila. Suite web 24/24 (una prueba nueva del Panel se pasó de 8 s con la suite
+    entera y se le dio margen), `tsc` limpio, nadie conectado al publicar. **Verificado en pantalla:** 3×3 sin
+    tarjeta sola; con COPESA elegido la tarjeta dice 1 y Pendientes abre «Mostrando solo los pendientes de COPESA»
+    con 1 fila. **Pendiente:** menores anotados en la revisión final (doble envío, `role="alert"`, tests de componente de Derivar, Elegir fecha, Cerrar solicitud,
     Corregir y Marcar en curso).
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
