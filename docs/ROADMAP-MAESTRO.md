@@ -143,12 +143,19 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     (5 → 6 con «1 crítico» en singular), Pendientes con el crítico primero, pedido «PRUEBA — Daniel» creado,
     reagendado a 28/11/2026, tildado (pasó a Cerrados), reabierto y cancelado con motivo «prueba de Claude»
     (confirmar deshabilitado con el motivo vacío); en la base: CANCELADO, no borrado, y 5 eventos en la bitácora con
-    antes y después. **Pendiente:** (1) agregar Seguimiento → Pendientes/Equipo al manual (`docs/manual/`, las
-    capturas salen del entorno de prueba con `docs/manual/herramientas/`); (2) decisiones de Daniel: que la tarjeta
-    del Panel siga los filtros de cliente/colaborador; corregir asunto/cliente y borrar «Recordar el» desde la
-    pantalla; que el colaborador vea el nombre del cliente en el detalle; la novena tarjeta queda sola en pantallas
-    anchas; (3) menores anotados en la revisión final (doble envío, `role="alert"`, tests de componente de Derivar,
-    Elegir fecha, Cerrar solicitud, Corregir y Marcar en curso).
+    antes y después.
+    **Segunda entrega, 2026-11-28 (`6ddac5b`, `5b71482`, `d07a1e4`; Daniel: «que se pueda corregir o borrar pero
+    que todo quede guardado en la bitácora», «está bien que se vea el nombre del cliente»):** «Corregir datos»
+    (asunto y cliente de un pedido abierto), «Quitar recordatorio» (pedidos y solicitudes a clientes), nombre del
+    cliente visible para el colaborador, y el manual con Seguimiento (págs. 5–8, 27 páginas). `verify` dio 19/21 por
+    timeouts de tests web con la máquina cargada (Balances y Reglas pasan 30/30 solos); `Aplicacion.test` era frágil
+    y se le dio margen; el subconjunto Seguimiento/Panel/navegación pasó 115/115. **Verificado en pantalla el
+    2026-11-29 con la sesión de Daniel:** sobre «PRUEBA — Daniel» → reabrir, «Corregir datos» del asunto, «Quitar
+    recordatorio» (28/11 → —) y cancelar de nuevo con motivo; en la bitácora, los 4 eventos con antes y después.
+    **Pendiente:** (1) decisión de Daniel: que la tarjeta del Panel siga los filtros de cliente/colaborador y pasar
+    los indicadores a 3 por fila (la novena, «Presentadas con atraso», queda sola); (2) menores anotados en la
+    revisión final (doble envío, `role="alert"`, tests de componente de Derivar, Elegir fecha, Cerrar solicitud,
+    Corregir y Marcar en curso).
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
     **Ojo (aparte, sin tocar):** los trabajos automáticos (sincronización, evaluación de alertas, presentaciones
