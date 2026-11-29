@@ -70,7 +70,7 @@ interface EnlaceDeNav {
 }
 
 /** Se completa a medida que la tarea 104 va reemplazando el resto de las pantallas. */
-const ENLACES: readonly EnlaceDeNav[] = [
+export const ENLACES: readonly EnlaceDeNav[] = [
   { id: 'panel', etiqueta: 'Panel general', icono: LayoutDashboard },
   { id: 'seguimiento', etiqueta: 'Seguimiento', icono: MessageCircle },
   { id: 'clientes', etiqueta: 'Clientes', icono: Building2 },

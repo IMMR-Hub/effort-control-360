@@ -8,6 +8,10 @@ Las capturas salen del ENTORNO DE PRUEBA con datos ficticios (clientes «DEMO»)
 código de `apps/web/src/pantallas/` (relevado el 2026-11-15). Uso: `python -I generar_pdfs.py`.
 """
 
+import json
+import re
+import unicodedata
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image as Imagen
@@ -26,6 +30,10 @@ AQUI = Path(__file__).resolve().parent
 IMG = AQUI.parent / "imagenes"
 TMP = AQUI.parent / "imagenes" / "_recortes"
 SALIDA = AQUI.parent
+RAIZ = AQUI.parents[2]
+AYUDA_JSON = RAIZ / "apps" / "web" / "src" / "ayuda" / "manual.json"
+AYUDA_IMG = RAIZ / "apps" / "web" / "public" / "ayuda"
+AVISO_AYUDA = "Generado por docs/manual/herramientas/generar_pdfs.py — no editar a mano."
 
 pdfmetrics.registerFont(TTFont("Arial", "C:/Windows/Fonts/arial.ttf"))
 pdfmetrics.registerFont(TTFont("Arial-Negrita", "C:/Windows/Fonts/arialbd.ttf"))
@@ -57,15 +65,128 @@ E = {
 ANCHO = A4[0] - 3.6 * cm
 
 
+# ---------------------------------------------------------------------------------------------
+# REGISTRO DE LA AYUDA DE LA WEB
+# Mientras `manual()` lo tiene encendido, los ayudantes de abajo (`P`, `puntos`, `tabla`, `imagen`,
+# `recuadro`) anotan lo que arman. El PDF se arma igual que siempre: el registro solo anota.
+# ---------------------------------------------------------------------------------------------
+
+PANTALLA_DE_TITULO = {
+    "Panel general": "panel", "Seguimiento": "seguimiento", "Clientes": "clientes",
+    "Documentos / IVA": "documentos", "Vencimientos": "vencimientos", "Faltantes": "faltantes",
+    "Balances": "balances", "SIGA / Conciliación": "siga", "Liquidaciones": "liquidaciones",
+    "IVA": "iva", "Alertas": "alertas", "Horas": "horas", "Equipo": "equipo", "Reglas": "reglas",
+    "Eventos (solo dirección)": "eventos",
+}
+PREFIJOS_DE_PANTALLA = (("Seguimiento → Equipo:", "seguimiento"), ("Seguimiento → Clientes:", "seguimiento"))
+
+REGISTRO = {"activo": False, "silencio": 0, "secciones": [], "entradas": [], "actual": None, "imagenes": set()}
+
+
+def limpiar_texto(texto):
+    """Deja solo <b>, </b>, <i>, </i> y <br/>; cualquier otra etiqueta se quita y queda su contenido."""
+    return re.sub(r"<(?!/?(?:b|i)>|br/>)[^>]*>", "", texto)
+
+
+def slug(texto):
+    sin_tildes = unicodedata.normalize("NFD", texto.lower())
+    sin_tildes = "".join(c for c in sin_tildes if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "-", sin_tildes).strip("-")
+
+
+def _grabando():
+    return REGISTRO["activo"] and not REGISTRO["silencio"] and REGISTRO["actual"] is not None
+
+
+@contextmanager
+def _en_silencio():
+    REGISTRO["silencio"] += 1
+    try:
+        yield
+    finally:
+        REGISTRO["silencio"] -= 1
+
+
+def _pantalla_de(titulo):
+    if titulo in PANTALLA_DE_TITULO:
+        return PANTALLA_DE_TITULO[titulo]
+    for prefijo, pantalla in PREFIJOS_DE_PANTALLA:
+        if titulo.startswith(prefijo):
+            return pantalla
+    return None
+
+
+def _abrir_seccion(titulo):
+    titulo = limpiar_texto(titulo)
+    base = slug(titulo)
+    usados = {s["id"] for s in REGISTRO["secciones"]}
+    id_, n = base, 2
+    while id_ in usados:
+        id_, n = f"{base}-{n}", n + 1
+    seccion = {"id": id_, "titulo": titulo, "pantalla": _pantalla_de(titulo), "tipo": "contenido",
+               "bloques": [], "entradas": []}
+    REGISTRO["secciones"].append(seccion)
+    REGISTRO["actual"] = seccion
+
+
+def _anotar(bloque):
+    if _grabando():
+        REGISTRO["actual"]["bloques"].append(bloque)
+        return bloque
+    return None
+
+
+def _anotar_entradas(tipo_seccion, tipo_entrada, pares):
+    """Marca la sección en curso como 'preguntas' / 'glosario' y le suma una entrada por par."""
+    if not REGISTRO["activo"] or REGISTRO["actual"] is None:
+        return
+    seccion = REGISTRO["actual"]
+    seccion["tipo"] = tipo_seccion
+    for titulo, texto in pares:
+        id_ = f"{seccion['id']}-{slug(limpiar_texto(titulo))}"
+        if any(e["id"] == id_ for e in REGISTRO["entradas"]):
+            raise ValueError(f"id de entrada repetido: {id_}")
+        REGISTRO["entradas"].append({"id": id_, "seccionId": seccion["id"], "tipo": tipo_entrada,
+                                     "titulo": limpiar_texto(titulo), "texto": limpiar_texto(texto)})
+        seccion["entradas"].append(id_)
+
+
+def _guardar_ayuda():
+    contenido = {"aviso": AVISO_AYUDA, "secciones": REGISTRO["secciones"], "entradas": REGISTRO["entradas"]}
+    AYUDA_JSON.parent.mkdir(parents=True, exist_ok=True)
+    AYUDA_JSON.write_text(json.dumps(contenido, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    # `public/ayuda/` es una carpeta generada: se borran solo ahí los .webp que ya no se nombran.
+    for archivo in AYUDA_IMG.glob("*.webp"):
+        if archivo.name not in REGISTRO["imagenes"]:
+            archivo.unlink()
+
+
 def P(texto, estilo="texto"):
-    return Paragraph(texto, E[estilo])
+    parrafo = Paragraph(texto, E[estilo])
+    if REGISTRO["activo"] and not REGISTRO["silencio"]:
+        if estilo == "h1":
+            _abrir_seccion(texto)
+        elif estilo == "h2":
+            parrafo.bloque_de_ayuda = _anotar({"tipo": "subtitulo", "texto": limpiar_texto(texto)})
+        elif estilo in ("texto", "chico"):
+            parrafo.bloque_de_ayuda = _anotar({"tipo": "parrafo", "texto": limpiar_texto(texto)})
+    return parrafo
 
 
 def puntos(lista):
+    _anotar({"tipo": "puntos", "items": [limpiar_texto(t) for t in lista]})
     return [Paragraph(t, E["punto"], bulletText="•") for t in lista]
 
 
 def recuadro(contenido, fondo=FONDO, borde=MARCA):
+    if _grabando():
+        # Los P que recibe ya se anotaron como bloques sueltos: se pasan adentro del recuadro.
+        hijos = [c.bloque_de_ayuda for c in contenido if getattr(c, "bloque_de_ayuda", None) is not None]
+        bloques = REGISTRO["actual"]["bloques"]
+        if hijos:
+            lugar = min(next(i for i, b in enumerate(bloques) if b is h) for h in hijos)
+            bloques[:] = [b for b in bloques if not any(b is h for h in hijos)]
+            bloques.insert(lugar, {"tipo": "recuadro", "bloques": hijos})
     celdas = [[c] for c in contenido]
     t = Table(celdas, colWidths=[ANCHO])
     t.setStyle(TableStyle([
@@ -96,7 +217,23 @@ def recorte(nombre, caja=None, alto_max=None):
         im = im.crop((0, 0, im.width, alto_max))
     destino = TMP / nombre
     im.save(destino)
+    if _grabando():
+        _guardar_webp(nombre, im)
     return destino, im.width, im.height
+
+
+def _guardar_webp(nombre, im):
+    """La misma captura recortada, en WebP de hasta 1200 px de ancho, para la ayuda de la web."""
+    archivo = Path(nombre).with_suffix(".webp").name
+    if archivo in REGISTRO["imagenes"]:
+        raise ValueError(f"imagen usada dos veces con el mismo nombre: {archivo}")
+    web = im if im.mode in ("RGB", "RGBA") else im.convert("RGB")
+    web = web.copy()
+    web.thumbnail((1200, 10**6))
+    AYUDA_IMG.mkdir(parents=True, exist_ok=True)
+    web.save(AYUDA_IMG / archivo, "WEBP", quality=80)
+    REGISTRO["imagenes"].add(archivo)
+    _anotar({"tipo": "imagen", "archivo": archivo})
 
 
 def imagen(nombre, ancho_cm, caja=None, alto_max=None, borde=True):
@@ -114,7 +251,9 @@ def imagen(nombre, ancho_cm, caja=None, alto_max=None, borde=True):
 
 def tabla(filas, anchos, encabezado=True, chica=False):
     normal, negrita = ("celdaC", "celdaCN") if chica else ("celda", "celdaN")
-    datos = [[P(c, negrita if (encabezado and i == 0) else normal) for c in fila] for i, fila in enumerate(filas)]
+    _anotar({"tipo": "tabla", "filas": [[limpiar_texto(c) for c in fila] for fila in filas], "encabezado": encabezado})
+    with _en_silencio():
+        datos = [[P(c, negrita if (encabezado and i == 0) else normal) for c in fila] for i, fila in enumerate(filas)]
     t = Table(datos, colWidths=[a * cm for a in anchos], repeatRows=1 if encabezado else 0)
     estilo = [
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#d6d1d8")),
@@ -296,6 +435,14 @@ def seccion_pantalla(h, titulo, captura, para_que, que_ves, que_podes, consejo=N
 
 
 def manual():
+    REGISTRO.update(activo=True, silencio=0, secciones=[], entradas=[], actual=None, imagenes=set())
+    try:
+        _armar_manual()
+    finally:
+        REGISTRO["activo"] = False
+
+
+def _armar_manual():
     h = []
     h.append(P("EFFORT Control 360", "titulo"))
     h.append(P("Manual de uso: qué hace cada pantalla, cómo buscar, qué significa cada alerta, y un glosario.", "subtitulo"))
@@ -758,7 +905,9 @@ def manual():
         ("Vencimiento", "Una obligación con fecha: qué hay que presentar, de qué cliente y cuándo vence."),
         ("Verificación en dos pasos", "Además de la contraseña, el número de 6 cifras de Google Authenticator. Lo pide en cada ingreso."),
     ]
-    h.append(tabla([["Palabra", "Qué quiere decir"]] + [[f"<b>{a}</b>", b] for a, b in glosario], [4.4, 13], chica=True))
+    with _en_silencio():
+        h.append(tabla([["Palabra", "Qué quiere decir"]] + [[f"<b>{a}</b>", b] for a, b in glosario], [4.4, 13], chica=True))
+    _anotar_entradas("glosario", "termino", glosario)
     h.append(PageBreak())
 
     # 8
@@ -772,12 +921,15 @@ def manual():
         ("¿El sistema le manda correos a los clientes?", "Por ahora no: los avisos automáticos están apagados."),
         ("Me olvidé la contraseña o cambié de celular.", "Avisale a Daniel."),
     ]
-    for pregunta, respuesta in faq:
-        h.append(KeepTogether([P(f"<b>{pregunta}</b>", "texto"), P(respuesta, "texto"), Spacer(1, 4)]))
+    with _en_silencio():
+        for pregunta, respuesta in faq:
+            h.append(KeepTogether([P(f"<b>{pregunta}</b>", "texto"), P(respuesta, "texto"), Spacer(1, 4)]))
+    _anotar_entradas("preguntas", "pregunta", faq)
 
     doc = documento("Manual de uso - EFFORT Control 360.pdf", "EFFORT Control 360 — Manual de uso")
     doc.build(h, onFirstPage=pie_de_pagina("EFFORT Control 360 — Manual de uso"),
               onLaterPages=pie_de_pagina("EFFORT Control 360 — Manual de uso"))
+    _guardar_ayuda()
 
 
 if __name__ == "__main__":
