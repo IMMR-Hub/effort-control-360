@@ -1590,7 +1590,7 @@
    "seccionId": "8-preguntas-frecuentes",
    "tipo": "pregunta",
    "titulo": "El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?",
-   "texto": "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y cada tarjeta te lleva a su pantalla con el mismo filtro ya puesto."
+   "texto": "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y las tarjetas te llevan a su pantalla con el mismo filtro ya puesto, salvo «Clientes activos», que abre Clientes sin filtro."
   }
  ]
 }

@@ -927,7 +927,7 @@ def _armar_manual():
         ("Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?", "Si la diferencia es de hasta 20 guaraníes, el sistema la toma como redondeo del proveedor y no la cuenta como riesgo de multa. Si pasa de 20 guaraníes (21 o más), te avisa y una persona de dirección decide qué hacer con ese comprobante. Lo que queda dentro de los 20 guaraníes no se borra: sigue guardado, solo deja de contar como riesgo."),
         ("En Seguimiento, ¿«Recordar el» le manda un aviso a alguien?", "No. «Recordar el» es solo una marca en esa pantalla y nada más. No manda ningún correo ni mensaje, ni a vos ni al cliente."),
         ("Necesito pedirle algo a dirección. ¿Cómo lo hago?", "Vos no cargás pedidos: los crea dirección. Los tuyos los ves en Seguimiento → Equipo, con las respuestas. Si necesitás algo, avisale a dirección y lo cargan ahí."),
-        ("El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?", "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y cada tarjeta te lleva a su pantalla con el mismo filtro ya puesto."),
+        ("El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?", "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y las tarjetas te llevan a su pantalla con el mismo filtro ya puesto, salvo «Clientes activos», que abre Clientes sin filtro."),
     ]
     with _en_silencio():
         for pregunta, respuesta in faq:

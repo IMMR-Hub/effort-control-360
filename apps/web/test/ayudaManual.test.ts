@@ -88,6 +88,14 @@ describe('manual.json (lo genera generar_pdfs.py)', () => {
     const preguntas = manual.entradas.filter((e) => e.tipo === 'pregunta').map((e) => e.titulo);
     expect(preguntas.length).toBeGreaterThanOrEqual(8);
     expect(manual.entradas.some((e) => /20 guaraníes/.test(e.texto))).toBe(true);
+    for (const titulo of [
+      'Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?',
+      'En Seguimiento, ¿«Recordar el» le manda un aviso a alguien?',
+      'Necesito pedirle algo a dirección. ¿Cómo lo hago?',
+      'El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?',
+    ]) {
+      expect(preguntas, titulo).toContain(titulo);
+    }
   });
 
   it('la sección 3 explica la Ayuda y el botón «?»', () => {
