@@ -248,7 +248,14 @@ export default function Pendientes({
                       '—'
                     )}
                   </Td>
-                  <Td><Badge tono={estado.tono}>{estado.texto}</Badge></Td>
+                  <Td>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <Badge tono={estado.tono}>{estado.texto}</Badge>
+                      {puedeEscribir && item.tipo === 'EQUIPO' && item.esperaRespuesta && (
+                        <Badge tono="critico" conIcono={false}>Sin responder</Badge>
+                      )}
+                    </span>
+                  </Td>
                   <Td className="whitespace-nowrap text-tinta-suave">{antiguedad(item.creadoEn, ahora)}</Td>
                   {puedeEscribir && (
                     <Td>

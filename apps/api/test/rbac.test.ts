@@ -98,11 +98,11 @@ describe('aprobación de balances', () => {
  */
 describe('solo dirección puede hacer cambios', () => {
   /** Las ÚNICAS escrituras que tiene permitidas alguien que no es dirección. */
-  const EXCEPCIONES = new Set(['horas|crear', 'actualizacion|crear']);
+  const EXCEPCIONES = new Set(['horas|crear', 'actualizacion|crear', 'consulta|crear']);
   const ESCRITURAS: Accion[] = ['crear', 'editar', 'eliminar', 'aprobar', 'cerrar'];
   const TODOS_LOS_RECURSOS = [...new Set(Object.values(MATRIZ).flatMap((m) => Object.keys(m)))] as Recurso[];
 
-  it('ningún otro rol tiene una escritura que no sea una de las dos excepciones', () => {
+  it('ningún otro rol tiene una escritura que no sea una de las tres excepciones', () => {
     const permitidas: string[] = [];
     for (const rol of ROLES.filter((r) => r !== 'direccion')) {
       for (const recurso of TODOS_LOS_RECURSOS) {
@@ -116,18 +116,23 @@ describe('solo dirección puede hacer cambios', () => {
     expect(permitidas).toEqual([]);
   });
 
-  it('las dos excepciones son exactamente estas: cargar SUS horas y «Actualizar»', () => {
+  it('las tres excepciones son exactamente estas: cargar SUS horas, «Actualizar» y mandar SU consulta', () => {
     const conExcepcion = ROLES.filter((r) => r !== 'direccion').flatMap((rol) =>
       [...EXCEPCIONES].filter((e) => {
         const [recurso, accion] = e.split('|') as [Recurso, Accion];
         return puede(sujeto({ rol }), recurso, accion);
       }).map((e) => `${rol}|${e}`),
     );
-    // solo_lectura no carga horas ni actualiza; los demás sí, y solo esas dos.
+    // solo_lectura no carga horas ni actualiza, pero sí manda su consulta; los demás, las tres.
     expect(conExcepcion.sort()).toEqual(
-      ['auxiliar', 'coordinador', 'responsable', 'revisor_balance']
-        .flatMap((rol) => [`${rol}|actualizacion|crear`, `${rol}|horas|crear`])
-        .sort(),
+      [
+        ...['auxiliar', 'coordinador', 'responsable', 'revisor_balance'].flatMap((rol) => [
+          `${rol}|actualizacion|crear`,
+          `${rol}|consulta|crear`,
+          `${rol}|horas|crear`,
+        ]),
+        'solo_lectura|consulta|crear',
+      ].sort(),
     );
   });
 
@@ -137,6 +142,10 @@ describe('solo dirección puede hacer cambios', () => {
     expect(puede(direccion, 'balance', 'aprobar')).toBe(true);
     expect(puede(direccion, 'horas', 'crear')).toBe(true);
     expect(puede(direccion, 'actualizacion', 'crear')).toBe(true);
+  });
+
+  it('dirección no usa consulta: carga pedidos', () => {
+    expect(puede(sujeto({ rol: 'direccion' }), 'consulta', 'crear')).toBe(false);
   });
 
   it('el costo por hora y los usuarios los edita solo dirección', () => {

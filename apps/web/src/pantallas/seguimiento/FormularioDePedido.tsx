@@ -1,7 +1,8 @@
 /**
- * «Nuevo pedido»: lo carga Laura o Lili cuando un colaborador les pide algo por
- * correo, WhatsApp o llamada (diseño §5.1). El texto del pedido es dato: se
- * guarda tal cual, nada lo interpreta.
+ * «Nuevo pedido»: lo carga una persona de dirección (`ROLES_QUE_ABREN`) cuando
+ * un colaborador le pide algo por correo, WhatsApp o llamada, o para anotar un
+ * pedido propio (diseño §5.1). El texto del pedido es dato: se guarda tal cual,
+ * nada lo interpreta.
  */
 
 import { useMemo, useState, type FormEvent } from 'react';

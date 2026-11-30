@@ -32,6 +32,7 @@ import Panel, { precargarPanel } from './pantallas/Panel.js';
 import Horas from './pantallas/Horas.js';
 import Ayuda from './pantallas/Ayuda.js';
 import { PanelDeAyuda } from './ayuda/PanelDeAyuda.js';
+import { SIN_CONSULTA, type ConsultaEnCurso } from './ayuda/ContenidoDeAyuda.js';
 
 /**
  * Lo que recibe cada pantalla. Hoy solo el Panel lo usa —sus indicadores
@@ -88,6 +89,9 @@ function AppShell() {
     opcionesDeLlegada;
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const botonDeAyuda = useRef<HTMLButtonElement>(null);
+  // «Escribinos» del panel «?»: vive acá y no en el panel para que cerrarlo no pierda lo escrito.
+  // Dura lo que la página abierta con esta sesión: al salir, `AppShell` se desmonta y se va con él.
+  const [consultaDeAyuda, setConsultaDeAyuda] = useState<ConsultaEnCurso>(SIN_CONSULTA);
   // Las pantallas leen sus opciones iniciales solo al montarse. Una llegada que pide pestaña cambia esta
   // clave y remonta la pantalla, así también cambia de pestaña si ya estaba abierta.
   const [llegadasConPestana, setLlegadasConPestana] = useState(0);
@@ -133,7 +137,11 @@ function AppShell() {
           {...(pestanaInicial ? { pestanaInicial } : {})}
         />
       </div>
-      {ayudaAbierta && <PanelDeAyuda pantalla={pantallaActiva} alCerrar={() => {
+      {ayudaAbierta && <PanelDeAyuda
+        pantalla={pantallaActiva}
+        consultaEnCurso={consultaDeAyuda}
+        alCambiarConsulta={setConsultaDeAyuda}
+        alCerrar={() => {
           setAyudaAbierta(false);
           // El foco vuelve al botón «?» que abrió el panel.
           botonDeAyuda.current?.focus();

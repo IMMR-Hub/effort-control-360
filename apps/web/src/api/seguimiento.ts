@@ -2,9 +2,12 @@
  * Seguimiento: pedidos del equipo y bandeja de pendientes
  * (`apps/api/src/rutas/seguimiento.ts`).
  *
- * Solo dirección escribe (regla 12); el resto ve sus propios pedidos, sin las
- * notas internas, porque así se lo devuelve el servidor. `recordarEl` es una
- * marca visual: nada de esto envía un correo ni un mensaje (REGLA 0-bis).
+ * Dirección crea, edita y responde cualquier pedido (regla 12). El resto ve sus
+ * propios pedidos, sin las notas internas, porque así se lo devuelve el
+ * servidor, y escribe solo por «Mis consultas» (`crearConsulta` y
+ * `responderConsulta`: SU consulta a dirección y sus respuestas en ella).
+ * `recordarEl` es una marca visual: nada de esto envía un correo ni un mensaje
+ * (REGLA 0-bis).
  */
 
 import type { Prioridad } from '@effort/core';
@@ -37,6 +40,18 @@ export interface PedidoDelEquipo {
   /** Con «(inactivo)» si la persona ya no está activa. */
   readonly solicitanteNombre: string;
   readonly destinatarioNombres: readonly string[];
+  /** Quién lo cargó en el sistema (puede no ser el solicitante). */
+  readonly creadoPorUsuarioId: string;
+  /**
+   * Lo calcula el servidor: la última palabra del hilo (sin notas internas ni mensajes
+   * reemplazados) la tiene el solicitante, y el solicitante no es de dirección.
+   */
+  readonly esperaRespuesta: boolean;
+  /**
+   * Lo calcula el servidor: el solicitante la cargó él mismo y no es de dirección (una
+   * consulta de «Mis consultas»). La pantalla no lo deduce de `creadoPorUsuarioId`.
+   */
+  readonly escritaDesdeElSistema: boolean;
 }
 
 export interface MensajeDePedido {
@@ -73,6 +88,8 @@ export interface ItemDeBandeja {
   readonly solicitanteUsuarioId: string | null;
   /** Solo en EQUIPO: ya se derivó a soporte. */
   readonly derivadoASoporte: boolean;
+  /** Solo en EQUIPO, mismo cálculo del servidor que en `PedidoDelEquipo` (false en CLIENTE). */
+  readonly esperaRespuesta: boolean;
 }
 
 export interface ResumenDePendientes {
@@ -176,4 +193,20 @@ export function cambiarPrioridadDeSolicitud(
 /** Solo dirección. */
 export function listarSoporte(): Promise<{ pedidos: readonly PedidoDelEquipo[] }> {
   return peticion('GET', '/api/v1/seguimiento/soporte');
+}
+
+/**
+ * «Mis consultas»: cualquier persona que no es de dirección le escribe a
+ * dirección. El servidor usa la sesión como solicitante y autor (regla 12).
+ */
+export function crearConsulta(datos: {
+  readonly texto: string;
+  readonly clienteId: string | null;
+}): Promise<{ pedido: PedidoDelEquipo }> {
+  return peticion('POST', '/api/v1/seguimiento/consultas', datos);
+}
+
+/** Un mensaje más en una consulta propia abierta. */
+export function responderConsulta(id: string, texto: string): Promise<{ mensaje: MensajeDePedido }> {
+  return peticion('POST', `/api/v1/seguimiento/consultas/${id}/mensajes`, { texto });
 }

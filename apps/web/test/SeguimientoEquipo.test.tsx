@@ -60,6 +60,9 @@ function unPedido(datos: Record<string, unknown> = {}) {
     actualizadoEn: '2026-11-20T12:00:00.000Z',
     solicitanteNombre: 'Ana Gómez',
     destinatarioNombres: ['Laura Pérez'],
+    creadoPorUsuarioId: 'u-laura',
+    esperaRespuesta: false,
+    escritaDesdeElSistema: false,
     ...datos,
   };
 }
@@ -95,6 +98,7 @@ function unItem(datos: Record<string, unknown> = {}) {
     periodo: null,
     solicitanteUsuarioId: 'u-ana',
     derivadoASoporte: false,
+    esperaRespuesta: false,
     ...datos,
   };
 }
@@ -880,5 +884,189 @@ describe('quitar recordatorio, corregir datos y nombre del cliente (2026-11-27)'
     await abrirDetalle(unPedido(), { rol: 'responsable' });
     await screen.findByText('Cargué el cliente ayer y no aparece en la lista.');
     expect(screen.queryByRole('button', { name: 'Corregir datos' })).not.toBeInTheDocument();
+  });
+});
+
+describe('«Mis consultas» (2026-11-30)', () => {
+  it('un colaborador ve «Nueva consulta», la manda y la ve en su lista', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [] }));
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+    await screen.findByText('No hay pedidos abiertos');
+
+    await usuario.click(screen.getByRole('button', { name: 'Nueva consulta' }));
+    expect(screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toBeVisible();
+    expect(screen.getByLabelText(/Cliente relacionado/)).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Mandar' })).toBeDisabled();
+
+    const creada = unPedido({
+      creadoPorUsuarioId: 'u-ana',
+      escritaDesdeElSistema: true,
+      destinatarioUsuarioIds: ['u-laura', 'u-lili'],
+      destinatarioNombres: ['Laura Pérez', 'Lili Benítez'],
+    });
+    mock.mockDeRuta('POST /api/v1/seguimiento/consultas', () => respuestaJson({ pedido: creada }, { status: 201 }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [creada] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: creada, mensajes: [unMensaje()] }),
+    );
+    await usuario.type(
+      screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras'),
+      'No me aparece el cliente nuevo',
+    );
+    await usuario.click(screen.getByRole('button', { name: 'Mandar' }));
+
+    await waitFor(() => expect(mock.llamadasA('POST /api/v1/seguimiento/consultas')).toHaveLength(1));
+    expect(cuerpoDe('POST /api/v1/seguimiento/consultas')).toEqual({
+      texto: 'No me aparece el cliente nuevo',
+      clienteId: null,
+    });
+    expect(
+      await screen.findByText(
+        'Listo: les llegó a Laura Pérez y Lili Benítez. La respuesta la vas a ver en Seguimiento → Equipo.',
+      ),
+    ).toBeVisible();
+    const tabla = await screen.findByRole('table', { name: 'Pedidos del equipo' });
+    expect(within(tabla).getByText('No me aparece el cliente nuevo')).toBeVisible();
+    expect(await screen.findByText('Escrita por Ana Gómez desde el sistema')).toBeVisible();
+  });
+
+  it('dirección no ve «Nueva consulta»', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [] }));
+    await montar({ pestana: 'equipo' });
+    await screen.findByText('No hay pedidos abiertos');
+    expect(screen.getByRole('button', { name: 'Nuevo pedido' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Nueva consulta' })).not.toBeInTheDocument();
+  });
+
+  it('el colaborador responde en su consulta abierta y no en una cerrada', async () => {
+    const abierta = unPedido({ creadoPorUsuarioId: 'u-ana' });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [abierta] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: abierta, mensajes: [unMensaje()] }),
+    );
+    mock.mockDeRuta('POST /api/v1/seguimiento/consultas/p1/mensajes', () =>
+      respuestaJson({ mensaje: unMensaje({ id: 'm9' }) }, { status: 201 }),
+    );
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+
+    await usuario.click(await screen.findByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    await usuario.type(await screen.findByLabelText('Responder'), 'Ya probé de nuevo y sigue igual.');
+    await usuario.click(screen.getByRole('button', { name: 'Mandar' }));
+    await waitFor(() => expect(mock.llamadasA('POST /api/v1/seguimiento/consultas/p1/mensajes')).toHaveLength(1));
+    expect(cuerpoDe('POST /api/v1/seguimiento/consultas/p1/mensajes')).toEqual({
+      texto: 'Ya probé de nuevo y sigue igual.',
+    });
+    // Sin controles de dirección.
+    expect(screen.queryByLabelText('Autor')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Nota interna' })).not.toBeInTheDocument();
+
+  });
+
+  it('en una consulta cerrada no hay cuadro y está el pie fijo', async () => {
+    const cerrada = unPedido({ creadoPorUsuarioId: 'u-ana', estado: 'RESUELTO' });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: cerrada, mensajes: [unMensaje()] }),
+    );
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [cerrada] }));
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+    await usuario.click(await screen.findByRole('button', { name: 'Cerrados' }));
+    await usuario.click(await screen.findByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    expect(await screen.findByText('Si necesitás algo más, mandá una consulta nueva.')).toBeVisible();
+    expect(screen.queryByLabelText('Responder')).not.toBeInTheDocument();
+  });
+
+  it('si la consulta ya se cerró (409), se ve el aviso y el detalle pasa al pie de consulta cerrada', async () => {
+    const abierta = unPedido({ creadoPorUsuarioId: 'u-ana' });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [abierta] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: abierta, mensajes: [unMensaje()] }),
+    );
+    mock.mockDeRuta('POST /api/v1/seguimiento/consultas/p1/mensajes', () => {
+      // Mientras tanto dirección la cerró: la recarga ya la trae resuelta.
+      const resuelta = unPedido({ creadoPorUsuarioId: 'u-ana', estado: 'RESUELTO' });
+      mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+        respuestaJson({ pedido: resuelta, mensajes: [unMensaje()] }),
+      );
+      return respuestaJson(
+        { error: 'consulta_cerrada', mensaje: 'Esta consulta ya está cerrada.' },
+        { status: 409 },
+      );
+    });
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+
+    await usuario.click(await screen.findByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    await usuario.type(await screen.findByLabelText('Responder'), 'Una cosa más');
+    await usuario.click(screen.getByRole('button', { name: 'Mandar' }));
+
+    expect(await screen.findByText('Esta consulta ya está cerrada.')).toBeVisible();
+    expect(await screen.findByText('Si necesitás algo más, mandá una consulta nueva.')).toBeVisible();
+    expect(screen.queryByLabelText('Responder')).not.toBeInTheDocument();
+  });
+
+  it('sin las banderas del servidor no hay línea de origen ni insignia, aunque creador y solicitante coincidan', async () => {
+    // Un pedido que dirección se cargó a sí misma: creadoPor === solicitante, pero el servidor
+    // manda las dos banderas en false y la pantalla no las deduce.
+    const propio = unPedido({
+      solicitanteUsuarioId: 'u-laura',
+      solicitanteNombre: 'Laura Pérez',
+      creadoPorUsuarioId: 'u-laura',
+      esperaRespuesta: false,
+      escritaDesdeElSistema: false,
+    });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [propio] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: propio, mensajes: [unMensaje({ autorUsuarioId: 'u-laura', autorNombre: 'Laura Pérez' })] }),
+    );
+    await montar({ pestana: 'equipo' });
+
+    const tabla = await screen.findByRole('table', { name: 'Pedidos del equipo' });
+    expect(within(tabla).queryByText('Sin responder')).not.toBeInTheDocument();
+    await usuario.click(within(tabla).getByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    await screen.findByRole('button', { name: 'Agregar mensaje' });
+    expect(screen.queryByText(/desde el sistema/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin responder')).not.toBeInTheDocument();
+  });
+
+  it('dirección ve «Sin responder» y «Escrita por … desde el sistema»', async () => {
+    const esperando = unPedido({ creadoPorUsuarioId: 'u-ana', esperaRespuesta: true, escritaDesdeElSistema: true });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [esperando] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: esperando, mensajes: [unMensaje()] }),
+    );
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () => bandeja([unItem({ esperaRespuesta: true })]));
+    await montar({ pestana: 'equipo' });
+
+    const tabla = await screen.findByRole('table', { name: 'Pedidos del equipo' });
+    expect(within(tabla).getByText('Sin responder')).toBeVisible();
+    await usuario.click(within(tabla).getByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    expect(await screen.findByText('Escrita por Ana Gómez desde el sistema')).toBeVisible();
+
+    await usuario.click(screen.getByRole('tab', { name: 'Pendientes' }));
+    const pendientes = await screen.findByRole('table', { name: 'Pendientes de seguimiento' });
+    expect(within(pendientes).getByText('Sin responder')).toBeVisible();
+  });
+
+  it('el colaborador no ve «Sin responder»', async () => {
+    const esperando = unPedido({ creadoPorUsuarioId: 'u-ana', esperaRespuesta: true });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [esperando] }));
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+    await screen.findByRole('table', { name: 'Pedidos del equipo' });
+    expect(screen.queryByText('Sin responder')).not.toBeInTheDocument();
+  });
+
+  it('si falla el envío, el texto queda y se ve el error', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [] }));
+    mock.mockDeRuta('POST /api/v1/seguimiento/consultas', () =>
+      respuestaJson({ error: 'Servidor caído', mensaje: 'Servidor caído' }, { status: 500 }),
+    );
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+    await usuario.click(await screen.findByRole('button', { name: 'Nueva consulta' }));
+    const cuadro = screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras');
+    await usuario.type(cuadro, 'Necesito ayuda con un cliente');
+    await usuario.click(screen.getByRole('button', { name: 'Mandar' }));
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(cuadro).toHaveValue('Necesito ayuda con un cliente');
+    expect(screen.queryByText(/Listo: les llegó/)).not.toBeInTheDocument();
   });
 });

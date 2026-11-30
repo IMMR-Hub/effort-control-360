@@ -1,10 +1,12 @@
 /**
- * Pestaña «Equipo»: los pedidos que los colaboradores les hacen a Laura y a
- * Lili, con su conversación (diseño §5.1).
+ * Pestaña «Equipo»: los pedidos que los colaboradores le hacen a dirección,
+ * con su conversación (diseño §5.1).
  *
- * Dirección ve todos y escribe; cualquier otro rol ve solo los suyos (el
- * servidor recorta por la sesión) y en modo lectura: sin «Nuevo pedido», sin
- * acciones rápidas y sin «Soporte» (regla 12, `ROLES_QUE_ABREN`).
+ * Dirección ve todos y los carga, responde y cambia (`ROLES_QUE_ABREN`).
+ * Cualquier otro rol ve solo los suyos (el servidor recorta por la sesión), sin
+ * «Nuevo pedido», sin acciones rápidas y sin «Soporte»; lo único que escribe es
+ * SU consulta y sus respuestas en ella: «Nueva consulta» y el cuadro «Responder»
+ * del detalle (regla 12, `ROLES_QUE_CONSULTAN`).
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -18,11 +20,13 @@ import { listarPedidosDelEquipo, listarSoporte, type PedidoDelEquipo } from '../
 import { useSesion } from '../../contexts/SesionContext.js';
 import { AccionesDePedido } from './AccionesRapidas.js';
 import { DetalleDePedido } from './DetalleDePedido.js';
+import { FormularioDeConsulta } from './FormularioDeConsulta.js';
 import { FormularioDePedido } from './FormularioDePedido.js';
 import {
   ETIQUETA_ESTADO_PEDIDO,
   ETIQUETA_PRIORIDAD,
   ROLES_QUE_ABREN,
+  ROLES_QUE_CONSULTAN,
   destinatariosPosibles,
   formatearDia,
   mensajeDeError,
@@ -47,6 +51,8 @@ function pedirLista(vista: Vista) {
 export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: string } = {}) {
   const { sesion } = useSesion();
   const puedeEscribir = ROLES_QUE_ABREN.has(sesion?.rol ?? '');
+  // Quien no es de dirección escribe consultas («Mis consultas», `consulta: crear`).
+  const puedeConsultar = ROLES_QUE_CONSULTAN.has(sesion?.rol ?? '');
   const { usuarios, error: errorDeUsuarios } = useUsuarios(puedeEscribir);
   const destinatarios = useMemo(() => destinatariosPosibles(usuarios), [usuarios]);
   const [clientes, setClientes] = useState<readonly Cliente[]>([]);
@@ -57,6 +63,7 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
   const [recarga, setRecarga] = useState(0);
   const [seleccionado, setSeleccionado] = useState<string | null>(pedidoInicial ?? null);
   const [creando, setCreando] = useState(false);
+  const [consultando, setConsultando] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -143,6 +150,11 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
                   Nuevo pedido
                 </Boton>
               )}
+              {puedeConsultar && (
+                <Boton variante="primario" icono={Plus} aria-expanded={consultando} onClick={() => setConsultando(true)}>
+                  Nueva consulta
+                </Boton>
+              )}
             </div>
           }
         />
@@ -157,6 +169,17 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
             alCancelar={() => setCreando(false)}
             alCrear={(pedido) => {
               setCreando(false);
+              setSeleccionado(pedido.id);
+              if (vista === 'abiertos') recargar();
+              else cambiarVista('abiertos');
+            }}
+          />
+        )}
+
+        {puedeConsultar && consultando && (
+          <FormularioDeConsulta
+            alCancelar={() => setConsultando(false)}
+            alMandar={(pedido) => {
               setSeleccionado(pedido.id);
               if (vista === 'abiertos') recargar();
               else cambiarVista('abiertos');
@@ -217,7 +240,14 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
                         '—'
                       )}
                     </Td>
-                    <Td><Badge tono={estado.tono}>{estado.texto}</Badge></Td>
+                    <Td>
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <Badge tono={estado.tono}>{estado.texto}</Badge>
+                        {puedeEscribir && abierto && pedido.esperaRespuesta && (
+                          <Badge tono="critico" conIcono={false}>Sin responder</Badge>
+                        )}
+                      </span>
+                    </Td>
                     {puedeEscribir && (
                       <Td>
                         <AccionesDePedido
@@ -251,6 +281,7 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
           pedidoId={seleccionado}
           version={recarga}
           puedeEscribir={puedeEscribir}
+          sesionUsuarioId={sesion?.usuarioId ?? null}
           usuarios={usuarios}
           clientes={clientes}
           alCambiar={recargar}

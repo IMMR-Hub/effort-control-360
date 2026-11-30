@@ -1008,6 +1008,16 @@ export interface PedidoAlmacenado {
   readonly motivoDeCancelacion: string | null;
   readonly derivadoASoporte: boolean;
   readonly derivadoASoporteEn: Date | null;
+  /** Quien cargó el pedido en el sistema (puede no ser el solicitante). */
+  readonly creadoPorUsuarioId: string;
+  /**
+   * Dato crudo: `true` si el último mensaje vigente del hilo —sin notas internas ni mensajes
+   * reemplazados por una corrección; «último» por `ocurridoEn`, después `creadoEn`, después
+   * `id`— tiene como autor al solicitante y lo registró él mismo. No mira el rol del
+   * solicitante: la ruta lo apaga si el solicitante es de dirección (un pedido que dirección
+   * se carga a sí misma no espera respuesta de nadie).
+   */
+  readonly esperaRespuesta: boolean;
   readonly creadoEn: Date;
   readonly actualizadoEn: Date;
 }

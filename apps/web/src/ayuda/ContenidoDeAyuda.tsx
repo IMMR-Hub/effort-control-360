@@ -1,7 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 
 import type { Pantalla } from '../layout/Encabezado.js';
+import { useSesion } from '../contexts/SesionContext.js';
+import { ROLES_QUE_CONSULTAN } from '../pantallas/seguimiento/comun.js';
+import {
+  BORRADOR_VACIO,
+  FormularioDeConsulta,
+  type BorradorDeConsulta,
+} from '../pantallas/seguimiento/FormularioDeConsulta.js';
 import { Boton, CampoTexto, EncabezadoTarjeta, Tarjeta } from '../ui/Primitivos.jsx';
 import { buscar, seccionesDePantalla, tienePalabrasUtiles, type ResultadoDeAyuda } from './buscar.js';
 import { cargarManual } from './cargarManual.js';
@@ -10,6 +17,17 @@ import type { BloqueDeAyuda, EntradaDeAyuda, ManualDeAyuda, SeccionDeAyuda } fro
 
 /** Lo que se está leyendo en el visor; `null` es la lista o los resultados. */
 type Vista = { readonly tipo: 'seccion' | 'entrada'; readonly id: string } | null;
+
+/**
+ * «Escribinos» abierto o no, y lo escrito. Vive en `ContenidoDeAyuda` (o más arriba, en el
+ * panel «?») y no en el formulario: así sobrevive a cambiar o borrar la búsqueda y a abrir
+ * un resultado y volver, que cambian lo que se muestra debajo del buscador.
+ */
+export interface ConsultaEnCurso extends BorradorDeConsulta {
+  readonly abierta: boolean;
+}
+
+export const SIN_CONSULTA: ConsultaEnCurso = { abierta: false, ...BORRADOR_VACIO };
 
 type Carga =
   | { readonly estado: 'cargando' }
@@ -135,17 +153,63 @@ function SeccionVisible({
   );
 }
 
+/**
+ * «Escribinos»: lo que la persona no encontró en el manual se lo manda a dirección
+ * con el mismo formulario de «Nueva consulta» de Seguimiento → Equipo. Este es solo
+ * el botón: el formulario abierto se muestra siempre en el mismo lugar, debajo del
+ * buscador (ver `ContenidoDeAyuda`).
+ */
+function Escribinos({
+  introduccion,
+  abierta,
+  alAbrir,
+}: {
+  readonly introduccion?: string;
+  readonly abierta: boolean;
+  readonly alAbrir: () => void;
+}): JSX.Element | null {
+  // Con el formulario ya abierto, «¿No encontraste la respuesta?» sin botón no dice nada.
+  if (abierta && !introduccion) return null;
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-tinta-suave">{introduccion ?? '¿No encontraste la respuesta?'}</p>
+      {!abierta && (
+        <div>
+          <Boton variante="primario" onClick={alAbrir}>
+            Escribinos
+          </Boton>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ContenidoDeAyuda({
   pantalla,
   enfocarBuscador = false,
+  consultaEnCurso,
+  alCambiarConsulta,
 }: {
   readonly pantalla?: Pantalla;
   /** El panel lateral manda el foco al buscador al abrirse. */
   readonly enfocarBuscador?: boolean;
+  /**
+   * «Escribinos» guardado afuera (el panel «?» lo guarda en `AppShell` para que cerrar el
+   * panel no lo pierda); va junto con `alCambiarConsulta`. Sin estas props se guarda acá.
+   */
+  readonly consultaEnCurso?: ConsultaEnCurso;
+  readonly alCambiarConsulta?: Dispatch<SetStateAction<ConsultaEnCurso>>;
 }): JSX.Element {
   const [carga, setCarga] = useState<Carga>({ estado: 'cargando' });
   const [consulta, setConsulta] = useState('');
   const [vista, setVista] = useState<Vista>(null);
+  const [consultaPropia, setConsultaPropia] = useState<ConsultaEnCurso>(SIN_CONSULTA);
+  const controlada = consultaEnCurso !== undefined && alCambiarConsulta !== undefined;
+  const enCurso = controlada ? consultaEnCurso : consultaPropia;
+  const cambiarConsulta = controlada ? alCambiarConsulta : setConsultaPropia;
+  const { sesion } = useSesion();
+  // Escriben los roles con `consulta: crear`; dirección es quien las recibe y no se escribe a sí misma.
+  const puedeEscribir = ROLES_QUE_CONSULTAN.has(sesion?.rol ?? '');
 
   useEffect(() => {
     let vigente = true;
@@ -193,43 +257,22 @@ export function ContenidoDeAyuda({
     />
   );
 
-  // Visor: una sección o una pregunta/término, con «Volver» a la lista o a la búsqueda.
-  if (vista) {
-    const volver = (
-      <div>
-        <Boton variante="fantasma" icono={ArrowLeft} onClick={() => setVista(null)}>
-          Volver
-        </Boton>
-      </div>
-    );
-    if (vista.tipo === 'entrada') {
-      const entrada = manual.entradas.find((e) => e.id === vista.id);
-      return (
-        <div className="space-y-4">
-          {buscador}
-          {volver}
-          {entrada && (
-            <Tarjeta className="space-y-2 px-5 py-4">
-              <h3 className="text-base font-semibold text-tinta">
-                <TextoConMarcado texto={entrada.titulo} />
-              </h3>
-              <p className="text-sm text-tinta-suave">
-                <TextoConMarcado texto={entrada.texto} />
-              </p>
-            </Tarjeta>
-          )}
-        </div>
-      );
-    }
-    const seccion = manual.secciones.find((s) => s.id === vista.id);
-    return (
-      <div className="space-y-4">
-        {buscador}
-        {volver}
-        {seccion && <SeccionVisible seccion={seccion} manual={manual} alElegirEntrada={elegirEntrada} />}
-      </div>
-    );
-  }
+  const abrirConsulta = () => cambiarConsulta((c) => ({ ...c, abierta: true }));
+
+  // El formulario abierto va SIEMPRE en el mismo lugar, debajo del buscador, cualquiera sea lo
+  // que se muestre abajo: React no lo desmonta al cambiar la búsqueda ni al abrir un resultado y
+  // volver. «Cerrar» lo oculta y conserva lo escrito.
+  const formulario =
+    puedeEscribir && enCurso.abierta ? (
+      <Tarjeta>
+        <FormularioDeConsulta
+          borrador={{ texto: enCurso.texto, clienteId: enCurso.clienteId }}
+          alCambiarBorrador={(borrador) => cambiarConsulta((c) => ({ ...c, ...borrador }))}
+          alCancelar={() => cambiarConsulta((c) => ({ ...c, abierta: false }))}
+          enfocarAlAbrir
+        />
+      </Tarjeta>
+    ) : null;
 
   const preguntas = manual.entradas.filter((e) => e.tipo === 'pregunta');
   const preguntasFrecuentes = (
@@ -243,70 +286,122 @@ export function ContenidoDeAyuda({
 
   const hayConsulta = consulta.trim().length > 0 && tienePalabrasUtiles(consulta);
 
-  if (hayConsulta && resultados.length > 0) {
+  /** Lo que va debajo del buscador (y del formulario, si está abierto). */
+  function cuerpo(manualListo: ManualDeAyuda): JSX.Element {
+    // Visor: una sección o una pregunta/término, con «Volver» a la lista o a la búsqueda.
+    if (vista) {
+      const volver = (
+        <div>
+          <Boton variante="fantasma" icono={ArrowLeft} onClick={() => setVista(null)}>
+            Volver
+          </Boton>
+        </div>
+      );
+      if (vista.tipo === 'entrada') {
+        const entrada = manualListo.entradas.find((e) => e.id === vista.id);
+        return (
+          <>
+            {volver}
+            {entrada && (
+              <Tarjeta className="space-y-2 px-5 py-4">
+                <h3 className="text-base font-semibold text-tinta">
+                  <TextoConMarcado texto={entrada.titulo} />
+                </h3>
+                <p className="text-sm text-tinta-suave">
+                  <TextoConMarcado texto={entrada.texto} />
+                </p>
+              </Tarjeta>
+            )}
+          </>
+        );
+      }
+      const seccion = manualListo.secciones.find((s) => s.id === vista.id);
+      return (
+        <>
+          {volver}
+          {seccion && <SeccionVisible seccion={seccion} manual={manualListo} alElegirEntrada={elegirEntrada} />}
+        </>
+      );
+    }
+
+    if (hayConsulta && resultados.length > 0) {
+      return (
+        <>
+          <Tarjeta>
+            <EncabezadoTarjeta titulo="Resultados" />
+            <ul aria-label="Resultados" className="divide-y divide-borde px-5">
+              {resultados.map((r) => (
+                <li key={`${r.tipo}:${r.id}`}>
+                  <button
+                    type="button"
+                    onClick={() => setVista({ tipo: r.tipo, id: r.id })}
+                    className="w-full py-3 text-left hover:text-marca-600"
+                  >
+                    <span className="block text-sm font-medium text-tinta">
+                      <TextoConMarcado texto={r.titulo} />
+                    </span>
+                    <span className="mt-0.5 block text-xs text-tinta-tenue">{r.fragmento}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Tarjeta>
+          {puedeEscribir && <Escribinos abierta={enCurso.abierta} alAbrir={abrirConsulta} />}
+        </>
+      );
+    }
+
+    if (hayConsulta) {
+      return (
+        <>
+          {puedeEscribir ? (
+            <Escribinos
+              introduccion={`No encontré nada para «${consulta.trim()}». Probá con otras palabras o escribinos.`}
+              abierta={enCurso.abierta}
+              alAbrir={abrirConsulta}
+            />
+          ) : (
+            <p className="text-sm text-tinta-suave">{`No encontré nada para «${consulta.trim()}». Probá con otras palabras.`}</p>
+          )}
+          {preguntasFrecuentes}
+        </>
+      );
+    }
+
+    const deLaPantalla = pantalla ? seccionesDePantalla(manualListo, pantalla) : [];
     return (
-      <div className="space-y-4">
-        {buscador}
+      <>
+        {deLaPantalla.map((s) => (
+          <SeccionVisible key={s.id} seccion={s} manual={manualListo} alElegirEntrada={elegirEntrada} />
+        ))}
         <Tarjeta>
-          <EncabezadoTarjeta titulo="Resultados" />
-          <ul aria-label="Resultados" className="divide-y divide-borde px-5">
-            {resultados.map((r) => (
-              <li key={`${r.tipo}:${r.id}`}>
+          <EncabezadoTarjeta titulo={pantalla ? 'Todo el manual' : 'Índice'} />
+          <ul aria-label="Índice de la ayuda" className="divide-y divide-borde px-5">
+            {manualListo.secciones.map((s) => (
+              <li key={s.id}>
                 <button
                   type="button"
-                  onClick={() => setVista({ tipo: r.tipo, id: r.id })}
-                  className="w-full py-3 text-left hover:text-marca-600"
+                  onClick={() => elegirSeccion(s.id)}
+                  className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm text-tinta hover:text-marca-600"
                 >
-                  <span className="block text-sm font-medium text-tinta">
-                    <TextoConMarcado texto={r.titulo} />
-                  </span>
-                  <span className="mt-0.5 block text-xs text-tinta-tenue">{r.fragmento}</span>
+                  <TextoConMarcado texto={s.titulo} />
+                  <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
                 </button>
               </li>
             ))}
           </ul>
         </Tarjeta>
-      </div>
+        {!pantalla && preguntasFrecuentes}
+      </>
     );
   }
 
-  if (hayConsulta) {
-    return (
-      <div className="space-y-4">
-        {buscador}
-        <p className="text-sm text-tinta-suave">
-          {`No encontré nada para «${consulta.trim()}». Probá con otras palabras o preguntale a Laura o Lili: ellas lo anotan en Seguimiento → Equipo.`}
-        </p>
-        {preguntasFrecuentes}
-      </div>
-    );
-  }
-
-  const deLaPantalla = pantalla ? seccionesDePantalla(manual, pantalla) : [];
+  // Buscador y formulario en posiciones fijas (0 y 1); el resto, en un contenedor propio.
   return (
     <div className="space-y-4">
       {buscador}
-      {deLaPantalla.map((s) => (
-        <SeccionVisible key={s.id} seccion={s} manual={manual} alElegirEntrada={elegirEntrada} />
-      ))}
-      <Tarjeta>
-        <EncabezadoTarjeta titulo={pantalla ? 'Todo el manual' : 'Índice'} />
-        <ul aria-label="Índice de la ayuda" className="divide-y divide-borde px-5">
-          {manual.secciones.map((s) => (
-            <li key={s.id}>
-              <button
-                type="button"
-                onClick={() => elegirSeccion(s.id)}
-                className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm text-tinta hover:text-marca-600"
-              >
-                <TextoConMarcado texto={s.titulo} />
-                <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Tarjeta>
-      {!pantalla && preguntasFrecuentes}
+      {formulario}
+      <div className="space-y-4">{cuerpo(manual)}</div>
     </div>
   );
 }

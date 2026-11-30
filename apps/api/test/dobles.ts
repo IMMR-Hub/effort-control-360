@@ -359,6 +359,8 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
       motivoDeCancelacion: null,
       derivadoASoporte: false,
       derivadoASoporteEn: null,
+      creadoPorUsuarioId: alta.registradoPorUsuarioId,
+      esperaRespuesta: false,
       creadoEn: ahora,
       actualizadoEn: ahora,
     };
@@ -371,7 +373,30 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
       notaInterna: false,
       registradoPorUsuarioId: alta.registradoPorUsuarioId,
     });
-    return pedido;
+    return this.conEspera(pedido);
+  }
+
+  /**
+   * Mismo cálculo que el repositorio real: el último mensaje vigente (sin notas internas ni
+   * mensajes reemplazados por una corrección), en el orden en que se muestra el hilo:
+   * `ocurridoEn` desc, después `creadoEn` desc, después `id` desc.
+   */
+  private conEspera(pedido: PedidoAlmacenado): PedidoAlmacenado {
+    const ultimo = this.mensajes
+      .filter((m) => m.pedidoId === pedido.id && !m.notaInterna && m.corregidoPorId === null)
+      .sort(
+        (a, b) =>
+          b.ocurridoEn.getTime() - a.ocurridoEn.getTime() ||
+          b.creadoEn.getTime() - a.creadoEn.getTime() ||
+          (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+      )[0];
+    return {
+      ...pedido,
+      esperaRespuesta:
+        ultimo !== undefined &&
+        ultimo.autorUsuarioId === pedido.solicitanteUsuarioId &&
+        ultimo.registradoPorUsuarioId === pedido.solicitanteUsuarioId,
+    };
   }
 
   private visible(pedido: PedidoAlmacenado, alcance: AlcanceDePedidos): boolean {
@@ -385,7 +410,8 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
     return this.pedidos
       .filter((p) => this.visible(p, alcance))
       .filter((p) => !filtro.estados?.length || filtro.estados.includes(p.estado))
-      .sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime());
+      .sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime())
+      .map((p) => this.conEspera(p));
   }
 
   async buscar(
@@ -397,7 +423,7 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
     const mensajes = this.mensajes
       .filter((m) => m.pedidoId === id && ('todo' in alcance || !m.notaInterna))
       .sort((a, b) => a.ocurridoEn.getTime() - b.ocurridoEn.getTime());
-    return { pedido, mensajes };
+    return { pedido: this.conEspera(pedido), mensajes };
   }
 
   async agregarMensaje(pedidoId: string, datos: DatosDeMensaje): Promise<MensajeAlmacenado> {
@@ -444,11 +470,11 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
       actualizadoEn: new Date(),
     };
     this.pedidos[indice] = nuevo;
-    return nuevo;
+    return this.conEspera(nuevo);
   }
 
   async listarDerivadosASoporte(): Promise<PedidoAlmacenado[]> {
-    return this.pedidos.filter((p) => p.derivadoASoporte);
+    return this.pedidos.filter((p) => p.derivadoASoporte).map((p) => this.conEspera(p));
   }
 }
 
