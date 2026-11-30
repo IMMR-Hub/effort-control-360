@@ -49,7 +49,30 @@ function textoADia(texto: string | null): Date | null {
   return texto ? new Date(`${texto}T00:00:00.000Z`) : null;
 }
 
-function aPedido(fila: FilaDePedido): PedidoAlmacenado {
+/** Autor y registrador del último mensaje no interno (por `creadoEn`), si lo hay. */
+interface UltimoMensajePublico {
+  readonly autorUsuarioId: string;
+  readonly registradoPorUsuarioId: string;
+}
+
+/** Trae solo el último mensaje no interno: las notas internas ni prenden ni apagan «espera respuesta». */
+const CON_ULTIMO_MENSAJE_PUBLICO = {
+  mensajes: {
+    where: { notaInterna: false },
+    orderBy: [{ creadoEn: 'desc' }],
+    take: 1,
+    select: { autorUsuarioId: true, registradoPorUsuarioId: true },
+  },
+} satisfies Prisma.PedidoDelEquipoInclude;
+
+type FilaConUltimo = FilaDePedido & { mensajes: UltimoMensajePublico[] };
+
+function aPedidoConUltimo(fila: FilaConUltimo): PedidoAlmacenado {
+  const { mensajes, ...pedido } = fila;
+  return aPedido(pedido, mensajes[0]);
+}
+
+function aPedido(fila: FilaDePedido, ultimo: UltimoMensajePublico | undefined): PedidoAlmacenado {
   return {
     id: fila.id,
     solicitanteUsuarioId: fila.solicitanteUsuarioId,
@@ -62,6 +85,11 @@ function aPedido(fila: FilaDePedido): PedidoAlmacenado {
     motivoDeCancelacion: fila.motivoDeCancelacion,
     derivadoASoporte: fila.derivadoASoporte,
     derivadoASoporteEn: fila.derivadoASoporteEn,
+    creadoPorUsuarioId: fila.creadoPorUsuarioId,
+    esperaRespuesta:
+      ultimo !== undefined &&
+      ultimo.autorUsuarioId === fila.solicitanteUsuarioId &&
+      ultimo.registradoPorUsuarioId === fila.solicitanteUsuarioId,
     creadoEn: fila.creadoEn,
     actualizadoEn: fila.actualizadoEn,
   };
@@ -103,9 +131,10 @@ export class PedidosDelEquipoPrisma implements RepositorioDePedidosDelEquipo {
             },
           },
         },
+        include: CON_ULTIMO_MENSAJE_PUBLICO,
       }),
     );
-    return aPedido(fila);
+    return aPedidoConUltimo(fila);
   }
 
   async listar(
@@ -119,9 +148,10 @@ export class PedidosDelEquipoPrisma implements RepositorioDePedidosDelEquipo {
           ? { estado: { in: [...filtro.estados] as never[] } }
           : {}),
       },
+      include: CON_ULTIMO_MENSAJE_PUBLICO,
       orderBy: { creadoEn: 'desc' },
     });
-    return filas.map(aPedido);
+    return filas.map(aPedidoConUltimo);
   }
 
   async buscar(
@@ -141,7 +171,15 @@ export class PedidosDelEquipoPrisma implements RepositorioDePedidosDelEquipo {
     });
     if (!fila) return null;
     const { mensajes, ...pedido } = fila;
-    return { pedido: aPedido(pedido), mensajes };
+    // Se calcula de la lista ya traída (sin las notas internas si hay alcance propio);
+    // el orden de la lista es por `ocurridoEn`, así que el último se elige por `creadoEn`.
+    const ultimo = mensajes
+      .filter((m) => !m.notaInterna)
+      .reduce<(typeof mensajes)[number] | undefined>(
+        (masNuevo, m) => (!masNuevo || m.creadoEn > masNuevo.creadoEn ? m : masNuevo),
+        undefined,
+      );
+    return { pedido: aPedido(pedido, ultimo), mensajes };
   }
 
   async agregarMensaje(pedidoId: string, datos: DatosDeMensaje): Promise<MensajeAlmacenado> {
@@ -208,16 +246,19 @@ export class PedidosDelEquipoPrisma implements RepositorioDePedidosDelEquipo {
         }
       }
 
-      return aPedido(await tx.pedidoDelEquipo.update({ where: { id }, data }));
+      return aPedidoConUltimo(
+        await tx.pedidoDelEquipo.update({ where: { id }, data, include: CON_ULTIMO_MENSAJE_PUBLICO }),
+      );
     });
   }
 
   async listarDerivadosASoporte(): Promise<PedidoAlmacenado[]> {
     const filas = await this.prisma.pedidoDelEquipo.findMany({
       where: { derivadoASoporte: true },
+      include: CON_ULTIMO_MENSAJE_PUBLICO,
       orderBy: { derivadoASoporteEn: 'desc' },
     });
-    return filas.map(aPedido);
+    return filas.map(aPedidoConUltimo);
   }
 }
 

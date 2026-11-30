@@ -1008,6 +1008,14 @@ export interface PedidoAlmacenado {
   readonly motivoDeCancelacion: string | null;
   readonly derivadoASoporte: boolean;
   readonly derivadoASoporteEn: Date | null;
+  /** Quien cargó el pedido en el sistema (puede no ser el solicitante). */
+  readonly creadoPorUsuarioId: string;
+  /**
+   * `true` si el mensaje NO interno más reciente (por `creadoEn`) lo escribió el propio
+   * solicitante y lo registró él mismo: dirección todavía no respondió. Las notas internas
+   * no cuentan.
+   */
+  readonly esperaRespuesta: boolean;
   readonly creadoEn: Date;
   readonly actualizadoEn: Date;
 }
