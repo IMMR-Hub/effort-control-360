@@ -19,3 +19,11 @@ aislado que crea y destruye `e2e/entorno-global.ts`), con datos de ejemplo: nunc
 
 Los textos que el manual cita entre «» salen de `apps/web/src/pantallas/` (relevados el 2026-11-15). Si cambia
 una pantalla, hay que actualizar el texto en `generar_pdfs.py` y volver a capturar.
+
+## La ayuda de la web
+
+- El generador arma también `apps/web/src/ayuda/manual.json` y las imágenes de `apps/web/public/ayuda/`: se
+  commitean juntos con el PDF.
+- `manual.json` nunca se edita a mano: se regenera.
+- Una pregunta que se repite en Seguimiento → Equipo se suma al bloque `faq` de `generar_pdfs.py`, con la respuesta
+  verificada contra el código, y se regenera.

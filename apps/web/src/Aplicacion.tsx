@@ -6,7 +6,8 @@
  * `null` significa que ya se confirmó que no hay ninguna.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { CircleHelp } from 'lucide-react';
 
 import type { FiltroDeNivel } from './ui/etiquetas.js';
 
@@ -29,6 +30,8 @@ import Eventos from './pantallas/Eventos.js';
 import LiquidacionIva from './pantallas/LiquidacionIva.js';
 import Panel, { precargarPanel } from './pantallas/Panel.js';
 import Horas from './pantallas/Horas.js';
+import Ayuda from './pantallas/Ayuda.js';
+import { PanelDeAyuda } from './ayuda/PanelDeAyuda.js';
 
 /**
  * Lo que recibe cada pantalla. Hoy solo el Panel lo usa —sus indicadores
@@ -74,6 +77,7 @@ const PANTALLAS: Record<Pantalla, (props: PropsDePantalla) => JSX.Element> = {
   eventos: Eventos,
   horas: Horas,
   panel: Panel,
+  ayuda: Ayuda,
 };
 
 function AppShell() {
@@ -82,6 +86,8 @@ function AppShell() {
   const PantallaActual = PANTALLAS[pantallaActiva];
   const { nivel: nivelInicial, clienteId: clienteInicial, colaboradorId: colaboradorInicial, pestana: pestanaInicial } =
     opcionesDeLlegada;
+  const [ayudaAbierta, setAyudaAbierta] = useState(false);
+  const botonDeAyuda = useRef<HTMLButtonElement>(null);
   // Las pantallas leen sus opciones iniciales solo al montarse. Una llegada que pide pestaña cambia esta
   // clave y remonta la pantalla, así también cambia de pestaña si ya estaba abierta.
   const [llegadasConPestana, setLlegadasConPestana] = useState(0);
@@ -103,6 +109,21 @@ function AppShell() {
       {/* Un único scroll, el de esta columna — no el de toda la página — para
           que la barra lateral quede fija en vez de irse con el contenido. */}
       <div className="min-w-0 flex-1 lg:overflow-y-auto">
+        {/* En la pantalla Ayuda no hace falta: ya es la ayuda. */}
+        {pantallaActiva !== 'ayuda' && (
+          <div className="flex justify-end px-4 pt-3 sm:px-6">
+            <button
+              type="button"
+              ref={botonDeAyuda}
+              onClick={() => setAyudaAbierta(true)}
+              aria-label="Ayuda de esta pantalla"
+              title="Ayuda de esta pantalla"
+              className="inline-flex size-9 items-center justify-center rounded-full border border-borde-fuerte bg-superficie text-tinta-suave transition-colors hover:bg-superficie-hundida hover:text-tinta focus-visible:outline-none"
+            >
+              <CircleHelp size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <PantallaActual
           key={`${pantallaActiva}:${llegadasConPestana}`}
           irA={irA}
@@ -112,6 +133,12 @@ function AppShell() {
           {...(pestanaInicial ? { pestanaInicial } : {})}
         />
       </div>
+      {ayudaAbierta && <PanelDeAyuda pantalla={pantallaActiva} alCerrar={() => {
+          setAyudaAbierta(false);
+          // El foco vuelve al botón «?» que abrió el panel.
+          botonDeAyuda.current?.focus();
+        }}
+      />}
     </div>
   );
 }

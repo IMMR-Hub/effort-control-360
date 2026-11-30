@@ -24,6 +24,7 @@ import {
   History,
   Landmark,
   LayoutDashboard,
+  LifeBuoy,
   ListChecks,
   LogOut,
   MessageCircle,
@@ -53,7 +54,8 @@ export type Pantalla =
   | 'reglas'
   | 'eventos'
   | 'horas'
-  | 'panel';
+  | 'panel'
+  | 'ayuda';
 
 interface EnlaceDeNav {
   readonly id: Pantalla;
@@ -70,7 +72,7 @@ interface EnlaceDeNav {
 }
 
 /** Se completa a medida que la tarea 104 va reemplazando el resto de las pantallas. */
-const ENLACES: readonly EnlaceDeNav[] = [
+export const ENLACES: readonly EnlaceDeNav[] = [
   { id: 'panel', etiqueta: 'Panel general', icono: LayoutDashboard },
   { id: 'seguimiento', etiqueta: 'Seguimiento', icono: MessageCircle },
   { id: 'clientes', etiqueta: 'Clientes', icono: Building2 },
@@ -93,6 +95,7 @@ const ENLACES: readonly EnlaceDeNav[] = [
   { id: 'equipo', etiqueta: 'Equipo', icono: UserCog },
   { id: 'reglas', etiqueta: 'Reglas', icono: SlidersHorizontal },
   { id: 'eventos', etiqueta: 'Eventos', icono: History, soloRoles: ['direccion'] },
+  { id: 'ayuda', etiqueta: 'Ayuda', icono: LifeBuoy },
 ];
 
 interface Props {
