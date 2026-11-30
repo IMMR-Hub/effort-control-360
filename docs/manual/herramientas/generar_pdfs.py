@@ -616,8 +616,10 @@ def _armar_manual():
         "<b>«Agregar mensaje»</b>: para anotar cada respuesta, la del colaborador o la de dirección. Tildá "
         "<b>«Nota interna»</b> si es algo que el colaborador no tiene que ver.",
     ])
-    h.append(P("Las acciones rápidas, como los Recordatorios del iPhone", "h2"))
-    h.append(imagen("d07-seguimiento-reagendar.png", 17.2, caja=(250, 265, 1356, 700)))
+    h.append(KeepTogether([
+        P("Las acciones rápidas, como los Recordatorios del iPhone", "h2"),
+        imagen("d07-seguimiento-reagendar.png", 17.2, caja=(250, 265, 1356, 700)),
+    ]))
     h.append(Spacer(1, 4))
     h.append(tabla([
         ["Acción", "Qué hace"],
@@ -935,7 +937,7 @@ def _armar_manual():
         ("Un vencimiento figura vencido pero ya se presentó.", "Falta la declaración en la carpeta del cliente en OneDrive. Subila (el PDF de la DNIT) y apretá «Actualizar ahora»: el sistema lo marca como presentado solo. Si no hay PDF, dirección puede usar «Presentar»."),
         ("A un cliente le aparece algo que no le corresponde.", "Avisale a dirección: puede marcarlo «No aplica» con el motivo."),
         ("No veo un cliente que llevo.", "No está en tu cartera o está inactivo. Avisale a dirección."),
-        ("¿Puedo romper algo?", "No. Los responsables solo leen (salvo sus horas y «Actualizar ahora»), y el sistema nunca borra ni cambia nada en el OneDrive de EFFORT."),
+        ("¿Puedo romper algo?", "No. Los responsables solo leen (salvo sus horas, «Actualizar ahora» y las consultas que le mandan a dirección), y el sistema nunca borra ni cambia nada en el OneDrive de EFFORT."),
         ("¿El sistema le manda correos a los clientes?", "Por ahora no: los avisos automáticos están apagados."),
         ("Me olvidé la contraseña o cambié de celular.", "Avisale a Daniel."),
         ("Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?", "Si la diferencia es de hasta 20 guaraníes, el sistema la toma como redondeo del proveedor y no la cuenta como riesgo de multa. Si pasa de 20 guaraníes (21 o más), te avisa y una persona de dirección decide qué hacer con ese comprobante. Lo que queda dentro de los 20 guaraníes no se borra: sigue guardado, solo deja de contar como riesgo."),
