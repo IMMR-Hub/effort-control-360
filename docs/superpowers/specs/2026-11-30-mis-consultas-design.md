@@ -31,9 +31,11 @@ mano en Seguimiento → Equipo.
    porque quien la creó es el mismo que la pide).
 6. **Conversación**: cualquiera de dirección responde en el hilo (como hoy). El colaborador ve la respuesta en
    Seguimiento → Equipo y puede contestar mientras la consulta está abierta o en curso. Cerrada o cancelada, se lee
-   pero no se escribe («Si necesitás algo más, mandá una consulta nueva»). Cuando el último mensaje es del
-   colaborador, dirección ve «Nueva respuesta de <nombre>» en Equipo y en Pendientes. Se calcula de los mensajes:
-   no se guarda nada nuevo.
+   pero no se escribe («Si necesitás algo más, mandá una consulta nueva»). Cuando el último mensaje (sin
+   contar notas internas) lo escribió el propio colaborador, dirección ve la insignia «Sin responder» en Equipo y en
+   Pendientes: sirve igual para una consulta nueva y para una respuesta. Se calcula de los mensajes: no se guarda
+   nada nuevo. (Ajuste del plan: el borrador decía «Nueva respuesta de <nombre>», que quedaba raro en una consulta
+   recién creada.)
 7. Todo queda en la bitácora con quién y cuándo (ya lo hacen las rutas de pedidos).
 
 **No cambia la base de datos**: se reutiliza `PedidoDelEquipo` tal cual (vía «Mensaje»). Sin migración.
