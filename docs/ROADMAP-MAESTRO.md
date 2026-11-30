@@ -160,6 +160,25 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     tarjeta sola; con COPESA elegido la tarjeta dice 1 y Pendientes abre «Mostrando solo los pendientes de COPESA»
     con 1 fila. **Pendiente:** menores anotados en la revisión final (doble envío, `role="alert"`, tests de componente de Derivar, Elegir fecha, Cerrar solicitud,
     Corregir y Marcar en curso).
+  - [x] **Ayuda 24/7 dentro del sistema (parte A del «chat interno», 2026-11-30, `a131fd0`; Daniel: «arrancá con el
+    chat por la parte A», «adelante» al diseño).** El manual de uso vive dentro del sistema: botón «?» arriba de cada
+    pantalla abre la sección de esa pantalla en un panel lateral, entrada «Ayuda» en el menú con índice y preguntas
+    frecuentes, y buscador «¿Cómo hago…?» sin IA (normaliza acentos, sinónimos, top 8). El contenido sale del mismo
+    `generar_pdfs.py` que arma el PDF (`apps/web/src/ayuda/manual.json` + imágenes `.webp` en `public/ayuda/`), así
+    que manual y ayuda no se separan; un test falla si una pantalla del menú no tiene sección. Se agregaron 4 preguntas
+    frecuentes verificadas contra el código (tolerancia de 20 guaraníes, «Recordar el» no avisa a nadie, cómo pedirle
+    algo a dirección, filtro del Panel). Spec `docs/superpowers/specs/2026-11-29-ayuda-24-7-design.md`, plan
+    `docs/superpowers/plans/2026-11-29-ayuda-24-7.md`; 4 tareas con revisión cada una, revisión final (1 importante:
+    la lista de preguntas dependía del número de capítulo) y una ola de correcciones re-revisada limpia. El generador ya
+    no borra imágenes sin uso: las lista (REGLA 0). Suite web 356/356, `tsc` limpio, build OK, nadie conectado al
+    publicar. **Verificado en pantalla con la sesión de Daniel:** «?» en el Panel abre «Panel general»; buscar «subí
+    un archivo y no aparece» da primero «Subí un archivo a OneDrive y no aparece.» con la respuesta; Escape cierra y el
+    foco vuelve al «?»; la pantalla Ayuda muestra índice y las 11 preguntas frecuentes.
+    **Pendiente:** (a) parte B, «Mis consultas» (que cualquier persona del equipo mande una consulta o un error a
+    dirección): necesita la decisión de Daniel sobre la regla 12, hoy solo dirección crea; (b) menores aparcados: la
+    fila del «?» corre cada pantalla ~48 px hacia abajo, sin trampa de foco en el panel, mensajes de carga sin
+    `role=status`, test del reintento de carga, puntaje de búsqueda favorece secciones largas, ¿«Clientes activos»
+    debería seguir el filtro del Panel? (decisión de producto).
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
     **Ojo (aparte, sin tocar):** los trabajos automáticos (sincronización, evaluación de alertas, presentaciones
