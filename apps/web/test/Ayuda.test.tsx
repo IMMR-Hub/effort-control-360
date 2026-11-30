@@ -178,6 +178,83 @@ describe('Ayuda en la aplicación', { timeout: 40_000 }, () => {
     expect(screen.getByRole('button', { name: 'Escribinos' })).toBeInTheDocument();
   });
 
+  it('con «Escribinos» abierto, cambiar o borrar la búsqueda no pierde lo escrito', async () => {
+    mockearPanel('responsable');
+    await abrirPantallaAyuda();
+    const buscador = screen.getByRole('searchbox', { name: '¿Cómo hago…?' });
+    fireEvent.change(buscador, { target: { value: 'zzzqqq' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Escribinos' }));
+    fireEvent.change(await screen.findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras'), {
+      target: { value: 'No me aparece el cliente' },
+    });
+
+    // Otra búsqueda, ahora con resultados: el formulario sigue abierto con el texto.
+    fireEvent.change(buscador, { target: { value: 'subí un archivo y no aparece' } });
+    await screen.findByRole('list', { name: 'Resultados' });
+    expect(screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toHaveValue(
+      'No me aparece el cliente',
+    );
+    // Con el formulario abierto no se repite el botón.
+    expect(screen.queryByRole('button', { name: 'Escribinos' })).not.toBeInTheDocument();
+
+    // Búsqueda borrada: vuelve el índice y el texto sigue.
+    fireEvent.change(buscador, { target: { value: '' } });
+    await screen.findByRole('list', { name: 'Índice de la ayuda' });
+    expect(screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toHaveValue(
+      'No me aparece el cliente',
+    );
+  });
+
+  it('con «Escribinos» abierto, abrir un resultado y «Volver» deja el formulario abierto con el texto', async () => {
+    mockearPanel('responsable');
+    await abrirPantallaAyuda();
+    fireEvent.change(screen.getByRole('searchbox', { name: '¿Cómo hago…?' }), {
+      target: { value: 'subí un archivo y no aparece' },
+    });
+    const lista = await screen.findByRole('list', { name: 'Resultados' });
+    fireEvent.click(screen.getByRole('button', { name: 'Escribinos' }));
+    fireEvent.change(await screen.findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras'), {
+      target: { value: 'Sigue sin aparecer' },
+    });
+
+    fireEvent.click(within(within(lista).getAllByRole('listitem')[0]!).getByRole('button'));
+    expect(await screen.findByRole('heading', { name: 'Subí un archivo a OneDrive y no aparece.' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toHaveValue('Sigue sin aparecer');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    await screen.findByRole('list', { name: 'Resultados' });
+    expect(screen.getByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toHaveValue('Sigue sin aparecer');
+  });
+
+  it('en el panel «?», cerrar con Escape o «Cerrar» y volver a abrir conserva el borrador', async () => {
+    mockearPanel('responsable');
+    await montarAplicacion();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ayuda de esta pantalla' }));
+    let panel = await screen.findByRole('dialog', { name: 'Ayuda' });
+    fireEvent.change(await within(panel).findByRole('searchbox', { name: '¿Cómo hago…?' }), { target: { value: 'zzzqqq' } });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Escribinos' }));
+    fireEvent.change(await within(panel).findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras'), {
+      target: { value: 'Escrito antes de cerrar' },
+    });
+
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Ayuda de esta pantalla' }));
+    panel = await screen.findByRole('dialog', { name: 'Ayuda' });
+    expect(await within(panel).findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toHaveValue(
+      'Escrito antes de cerrar',
+    );
+
+    // «Cerrar» del panel (el primero; el del formulario es el segundo) tampoco lo pierde.
+    fireEvent.click(within(panel).getAllByRole('button', { name: 'Cerrar' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Ayuda de esta pantalla' }));
+    panel = await screen.findByRole('dialog', { name: 'Ayuda' });
+    expect(await within(panel).findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras')).toHaveValue(
+      'Escrito antes de cerrar',
+    );
+  });
+
   it('con resultados, dirección no ve «Escribinos»', async () => {
     await abrirPantallaAyuda();
     fireEvent.change(screen.getByRole('searchbox', { name: '¿Cómo hago…?' }), {
@@ -224,6 +301,28 @@ describe('ContenidoDeAyuda', () => {
     );
     expect(await screen.findByText('No se pudo cargar la ayuda. Recargá la página.')).toBeInTheDocument();
   });
+
+  it('el cliente elegido en «Escribinos» también sobrevive a cambiar la búsqueda', async () => {
+    mockearPanel('responsable');
+    mock.mockDeRuta('GET /api/v1/clientes', () =>
+      respuestaJson({ clientes: [{ id: 'c1', nombre: 'GARSO S.A.', activo: true }] }),
+    );
+    render(
+      <ProveedorDeSesion>
+        <ContenidoDeAyuda />
+      </ProveedorDeSesion>,
+    );
+    const buscador = await screen.findByRole('searchbox', { name: '¿Cómo hago…?' });
+    fireEvent.change(buscador, { target: { value: 'zzzqqq' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Escribinos' }));
+    const selector = await screen.findByLabelText(/Cliente relacionado/);
+    await screen.findByRole('option', { name: 'GARSO S.A.' });
+    fireEvent.change(selector, { target: { value: 'c1' } });
+
+    fireEvent.change(buscador, { target: { value: 'wwwkkk' } });
+    expect(await screen.findByText(/No encontré nada para «wwwkkk»/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Cliente relacionado/)).toHaveValue('c1');
+  }, 40_000);
 
   it('una sección con imagen la muestra perezosa, con el título como texto alternativo', async () => {
     render(

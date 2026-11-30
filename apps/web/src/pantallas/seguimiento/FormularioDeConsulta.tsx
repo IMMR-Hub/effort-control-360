@@ -4,6 +4,11 @@
  *
  * Quién la manda y a quién le llega lo decide el servidor (la sesión y
  * dirección): acá solo van el texto y, si hay, el cliente relacionado.
+ *
+ * El borrador (texto y cliente) puede venir de afuera (`borrador` +
+ * `alCambiarBorrador`): la Ayuda lo guarda arriba para que no se pierda al
+ * cambiar la búsqueda, abrir un resultado o cerrar el panel «?». Sin esas
+ * props, el formulario lo guarda él mismo (Seguimiento → Equipo).
  */
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -13,19 +18,37 @@ import { listarClientes, type Cliente } from '../../api/clientes.js';
 import { crearConsulta, type PedidoDelEquipo } from '../../api/seguimiento.js';
 import { mensajeDeError, unirNombres } from './comun.js';
 
+export interface BorradorDeConsulta {
+  readonly texto: string;
+  /** '' es «Sin cliente». */
+  readonly clienteId: string;
+}
+
+export const BORRADOR_VACIO: BorradorDeConsulta = { texto: '', clienteId: '' };
+
 const CLASE_AREA =
   'rounded border border-borde-fuerte bg-superficie px-3 py-1.5 text-sm text-tinta focus-visible:outline-none';
 
 export function FormularioDeConsulta({
   alMandar,
   alCancelar,
+  borrador: borradorDeAfuera,
+  alCambiarBorrador,
+  enfocarAlAbrir = false,
 }: {
   readonly alMandar?: (pedido: PedidoDelEquipo) => void;
   readonly alCancelar?: () => void;
+  /** Borrador controlado desde afuera; va junto con `alCambiarBorrador`. */
+  readonly borrador?: BorradorDeConsulta;
+  readonly alCambiarBorrador?: (borrador: BorradorDeConsulta) => void;
+  /** Lleva el foco al cuadro de texto al montarse (y con él, el formulario a la vista). */
+  readonly enfocarAlAbrir?: boolean;
 }) {
   const [clientes, setClientes] = useState<readonly Cliente[]>([]);
-  const [clienteId, setClienteId] = useState('');
-  const [texto, setTexto] = useState('');
+  const [borradorPropio, setBorradorPropio] = useState<BorradorDeConsulta>(BORRADOR_VACIO);
+  const controlado = borradorDeAfuera !== undefined && alCambiarBorrador !== undefined;
+  const { texto, clienteId } = controlado ? borradorDeAfuera : borradorPropio;
+  const cambiarBorrador = controlado ? alCambiarBorrador : setBorradorPropio;
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState<string | null>(null);
@@ -61,8 +84,7 @@ export function FormularioDeConsulta({
     setListo(null);
     try {
       const { pedido } = await crearConsulta({ texto: limpio, clienteId: clienteId === '' ? null : clienteId });
-      setTexto('');
-      setClienteId('');
+      cambiarBorrador(BORRADOR_VACIO);
       setListo(
         `Listo: les llegó a ${unirNombres(pedido.destinatarioNombres)}. La respuesta la vas a ver en Seguimiento → Equipo.`,
       );
@@ -98,10 +120,11 @@ export function FormularioDeConsulta({
         <textarea
           id="consultaTexto"
           rows={4}
+          autoFocus={enfocarAlAbrir}
           maxLength={4000}
           disabled={enviando}
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => cambiarBorrador({ texto: e.target.value, clienteId })}
           className={CLASE_AREA}
         />
       </div>
@@ -111,7 +134,7 @@ export function FormularioDeConsulta({
         opciones={opciones}
         disabled={enviando}
         value={clienteId}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setClienteId(e.target.value)}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => cambiarBorrador({ texto, clienteId: e.target.value })}
       />
       <div className="flex justify-end gap-2">
         {alCancelar && (

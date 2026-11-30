@@ -580,8 +580,10 @@ def _armar_manual():
         "«Recordar el» es solo una marca en esta pantalla: no manda ningún aviso, ni por correo ni por WhatsApp.")
 
     h.append(P("Seguimiento → Equipo: los pedidos de los colaboradores", "h1"))
-    h.append(P("Lo que Analía, Ara, Ari, Sandra, Bea o Pedro le piden a Laura o a Lili queda anotado acá, con toda la "
-               "conversación. Así nada se pierde en el WhatsApp ni en el correo."))
+    h.append(P("Lo que Analía, Ara, Ari, Sandra, Bea o Pedro le piden a dirección queda anotado acá, con toda la "
+               "conversación: las consultas que mandan ellos mismos con «Nueva consulta», que les llegan a todas las "
+               "personas de dirección, y los pedidos que dirección anota con «Nuevo pedido» cuando se los hacen por "
+               "WhatsApp, correo o llamada. Así nada se pierde en el WhatsApp ni en el correo."))
     h.append(imagen("d05-seguimiento-equipo.png", 17.2, alto_max=900))
     h.append(Spacer(1, 6))
     h.append(P("Mandar una consulta (colaboradores)", "h2"))
@@ -590,8 +592,9 @@ def _armar_manual():
         "palabras» y, si querés, «Cliente relacionado (opcional)». Al mandarla, le llega <b>a toda dirección a la "
         "vez</b>, con prioridad Media, y aparece en Pendientes. No sale ningún correo ni mensaje: se ve en el sistema.",
         "La respuesta la ves en <b>Seguimiento → Equipo</b>. Mientras la consulta está abierta o en curso podés "
-        "contestar con «Responder». Dirección ve la etiqueta <b>«Sin responder»</b> cuando lo último que se escribió "
-        "lo escribió el colaborador.",
+        "contestar con «Responder». Dirección ve la etiqueta <b>«Sin responder»</b> cuando, en la conversación tal "
+        "como se ve, lo último lo escribió el colaborador desde el sistema (las notas internas y los mensajes "
+        "corregidos no cuentan).",
         "Si la consulta se cerró o se canceló, queda solo para leer y dice «Si necesitás algo más, mandá una "
         "consulta nueva.». Las consultas dicen «Escrita por (tu nombre) desde el sistema».",
         "También podés mandarla desde la Ayuda con <b>«Escribinos»</b>: es el mismo formulario.",
