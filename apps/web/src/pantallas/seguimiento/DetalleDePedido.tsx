@@ -13,6 +13,7 @@ import { MessageSquarePlus, Pencil } from 'lucide-react';
 
 import { Badge, Boton, CampoSelect, CampoTexto, EncabezadoTarjeta, Tarjeta } from '../../ui/Primitivos.jsx';
 import type { Cliente } from '../../api/clientes.js';
+import { ErrorDeApi } from '../../api/cliente.js';
 import {
   agregarMensaje,
   cambiarPedido,
@@ -139,7 +140,16 @@ function FormularioDeCorreccion({
  * solo cuadro y «Mandar». Aparte del formulario de dirección (autor, vía, nota
  * interna): el servidor pone la sesión como autor y el canal.
  */
-function CuadroDeRespuesta({ pedidoId, alMandar }: { readonly pedidoId: string; readonly alMandar: () => void }) {
+function CuadroDeRespuesta({
+  pedidoId,
+  alMandar,
+  alCerrarseLaConsulta,
+}: {
+  readonly pedidoId: string;
+  readonly alMandar: () => void;
+  /** El servidor dijo que la consulta ya se cerró: el detalle avisa y se recarga. */
+  readonly alCerrarseLaConsulta: (mensaje: string) => void;
+}) {
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +165,11 @@ function CuadroDeRespuesta({ pedidoId, alMandar }: { readonly pedidoId: string; 
       setTexto('');
       alMandar();
     } catch (motivo) {
+      if (motivo instanceof ErrorDeApi && motivo.codigo === 'consulta_cerrada') {
+        // El cuadro desaparece al recargar: el aviso lo muestra el detalle.
+        alCerrarseLaConsulta(mensajeDeError(motivo));
+        return;
+      }
       // El texto escrito se queda.
       setError(mensajeDeError(motivo));
     } finally {
@@ -497,7 +512,14 @@ export function DetalleDePedido({
       )}
 
       {!puedeEscribir && sesionUsuarioId === pedido.solicitanteUsuarioId && abierto && (
-        <CuadroDeRespuesta pedidoId={pedido.id} alMandar={alCambiar} />
+        <CuadroDeRespuesta
+          pedidoId={pedido.id}
+          alMandar={alCambiar}
+          alCerrarseLaConsulta={(mensaje) => {
+            setErrorDeCambio(mensaje);
+            alCambiar();
+          }}
+        />
       )}
       {!puedeEscribir && sesionUsuarioId === pedido.solicitanteUsuarioId && !abierto && (
         <p className="border-b border-borde px-5 py-3 text-sm text-tinta-suave">

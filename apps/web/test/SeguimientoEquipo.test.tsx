@@ -973,6 +973,34 @@ describe('«Mis consultas» (2026-11-30)', () => {
     expect(screen.queryByLabelText('Responder')).not.toBeInTheDocument();
   });
 
+  it('si la consulta ya se cerró (409), se ve el aviso y el detalle pasa al pie de consulta cerrada', async () => {
+    const abierta = unPedido({ creadoPorUsuarioId: 'u-ana' });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [abierta] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: abierta, mensajes: [unMensaje()] }),
+    );
+    mock.mockDeRuta('POST /api/v1/seguimiento/consultas/p1/mensajes', () => {
+      // Mientras tanto dirección la cerró: la recarga ya la trae resuelta.
+      const resuelta = unPedido({ creadoPorUsuarioId: 'u-ana', estado: 'RESUELTO' });
+      mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+        respuestaJson({ pedido: resuelta, mensajes: [unMensaje()] }),
+      );
+      return respuestaJson(
+        { error: 'consulta_cerrada', mensaje: 'Esta consulta ya está cerrada.' },
+        { status: 409 },
+      );
+    });
+    await montar({ rol: 'responsable', pestana: 'equipo' });
+
+    await usuario.click(await screen.findByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    await usuario.type(await screen.findByLabelText('Responder'), 'Una cosa más');
+    await usuario.click(screen.getByRole('button', { name: 'Mandar' }));
+
+    expect(await screen.findByText('Esta consulta ya está cerrada.')).toBeVisible();
+    expect(await screen.findByText('Si necesitás algo más, mandá una consulta nueva.')).toBeVisible();
+    expect(screen.queryByLabelText('Responder')).not.toBeInTheDocument();
+  });
+
   it('dirección ve «Sin responder» y «Escrita por … desde el sistema»', async () => {
     const esperando = unPedido({ creadoPorUsuarioId: 'u-ana', esperaRespuesta: true });
     mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [esperando] }));
