@@ -18,6 +18,7 @@ import { listarPedidosDelEquipo, listarSoporte, type PedidoDelEquipo } from '../
 import { useSesion } from '../../contexts/SesionContext.js';
 import { AccionesDePedido } from './AccionesRapidas.js';
 import { DetalleDePedido } from './DetalleDePedido.js';
+import { FormularioDeConsulta } from './FormularioDeConsulta.js';
 import { FormularioDePedido } from './FormularioDePedido.js';
 import {
   ETIQUETA_ESTADO_PEDIDO,
@@ -47,6 +48,8 @@ function pedirLista(vista: Vista) {
 export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: string } = {}) {
   const { sesion } = useSesion();
   const puedeEscribir = ROLES_QUE_ABREN.has(sesion?.rol ?? '');
+  // Quien no es de dirección y tiene sesión escribe consultas («Mis consultas»).
+  const puedeConsultar = Boolean(sesion) && !puedeEscribir;
   const { usuarios, error: errorDeUsuarios } = useUsuarios(puedeEscribir);
   const destinatarios = useMemo(() => destinatariosPosibles(usuarios), [usuarios]);
   const [clientes, setClientes] = useState<readonly Cliente[]>([]);
@@ -57,6 +60,7 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
   const [recarga, setRecarga] = useState(0);
   const [seleccionado, setSeleccionado] = useState<string | null>(pedidoInicial ?? null);
   const [creando, setCreando] = useState(false);
+  const [consultando, setConsultando] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -143,6 +147,11 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
                   Nuevo pedido
                 </Boton>
               )}
+              {puedeConsultar && (
+                <Boton variante="primario" icono={Plus} aria-expanded={consultando} onClick={() => setConsultando(true)}>
+                  Nueva consulta
+                </Boton>
+              )}
             </div>
           }
         />
@@ -157,6 +166,17 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
             alCancelar={() => setCreando(false)}
             alCrear={(pedido) => {
               setCreando(false);
+              setSeleccionado(pedido.id);
+              if (vista === 'abiertos') recargar();
+              else cambiarVista('abiertos');
+            }}
+          />
+        )}
+
+        {puedeConsultar && consultando && (
+          <FormularioDeConsulta
+            alCancelar={() => setConsultando(false)}
+            alMandar={(pedido) => {
               setSeleccionado(pedido.id);
               if (vista === 'abiertos') recargar();
               else cambiarVista('abiertos');
@@ -217,7 +237,14 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
                         '—'
                       )}
                     </Td>
-                    <Td><Badge tono={estado.tono}>{estado.texto}</Badge></Td>
+                    <Td>
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <Badge tono={estado.tono}>{estado.texto}</Badge>
+                        {puedeEscribir && abierto && pedido.esperaRespuesta && (
+                          <Badge tono="critico" conIcono={false}>Sin responder</Badge>
+                        )}
+                      </span>
+                    </Td>
                     {puedeEscribir && (
                       <Td>
                         <AccionesDePedido
@@ -251,6 +278,7 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
           pedidoId={seleccionado}
           version={recarga}
           puedeEscribir={puedeEscribir}
+          sesionUsuarioId={sesion?.usuarioId ?? null}
           usuarios={usuarios}
           clientes={clientes}
           alCambiar={recargar}

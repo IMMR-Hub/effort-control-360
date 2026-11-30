@@ -37,6 +37,10 @@ export interface PedidoDelEquipo {
   /** Con «(inactivo)» si la persona ya no está activa. */
   readonly solicitanteNombre: string;
   readonly destinatarioNombres: readonly string[];
+  /** Quién lo abrió: si es el solicitante, el pedido es una consulta escrita desde el sistema. */
+  readonly creadoPorUsuarioId: string;
+  /** Solo dirección lo usa: el último mensaje es del colaborador y nadie contestó. */
+  readonly esperaRespuesta: boolean;
 }
 
 export interface MensajeDePedido {
@@ -73,6 +77,8 @@ export interface ItemDeBandeja {
   readonly solicitanteUsuarioId: string | null;
   /** Solo en EQUIPO: ya se derivó a soporte. */
   readonly derivadoASoporte: boolean;
+  /** Solo en EQUIPO: el colaborador escribió y todavía no le contestaron (false en CLIENTE). */
+  readonly esperaRespuesta: boolean;
 }
 
 export interface ResumenDePendientes {
@@ -176,4 +182,20 @@ export function cambiarPrioridadDeSolicitud(
 /** Solo dirección. */
 export function listarSoporte(): Promise<{ pedidos: readonly PedidoDelEquipo[] }> {
   return peticion('GET', '/api/v1/seguimiento/soporte');
+}
+
+/**
+ * «Mis consultas»: cualquier persona que no es de dirección le escribe a
+ * dirección. El servidor usa la sesión como solicitante y autor (regla 12).
+ */
+export function crearConsulta(datos: {
+  readonly texto: string;
+  readonly clienteId: string | null;
+}): Promise<{ pedido: PedidoDelEquipo }> {
+  return peticion('POST', '/api/v1/seguimiento/consultas', datos);
+}
+
+/** Un mensaje más en una consulta propia abierta. */
+export function responderConsulta(id: string, texto: string): Promise<{ mensaje: MensajeDePedido }> {
+  return peticion('POST', `/api/v1/seguimiento/consultas/${id}/mensajes`, { texto });
 }

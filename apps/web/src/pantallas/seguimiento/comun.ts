@@ -80,6 +80,12 @@ export function destinatariosPosibles(usuarios: readonly Usuario[]): { valor: st
     .map((u) => ({ valor: u.id, etiqueta: nombreDeUsuario(u) }));
 }
 
+/** «A», «A y B», «A, B y C». */
+export function unirNombres(nombres: readonly string[]): string {
+  if (nombres.length <= 1) return nombres.join('');
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+}
+
 export function mensajeDeError(motivo: unknown, alternativo = 'No se pudo conectar con el servidor.'): string {
   return motivo instanceof ErrorDeApi ? motivo.message : alternativo;
 }

@@ -18,6 +18,7 @@ import {
   cambiarPedido,
   corregirMensaje,
   obtenerPedido,
+  responderConsulta,
   type CanalDePedido,
   type MensajeDePedido,
   type PedidoDelEquipo,
@@ -127,6 +128,64 @@ function FormularioDeCorreccion({
         </Boton>
         <Boton variante="primario" type="submit" disabled={guardando || !valido || (!cambioAsunto && !cambioCliente)}>
           {guardando ? 'Guardando…' : 'Guardar datos'}
+        </Boton>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Lo que ve y puede hacer quien no es de dirección en su consulta abierta: un
+ * solo cuadro y «Mandar». Aparte del formulario de dirección (autor, vía, nota
+ * interna): el servidor pone la sesión como autor y el canal.
+ */
+function CuadroDeRespuesta({ pedidoId, alMandar }: { readonly pedidoId: string; readonly alMandar: () => void }) {
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function mandar(evento: FormEvent) {
+    evento.preventDefault();
+    const limpio = texto.trim();
+    if (limpio === '' || enviando) return;
+    setEnviando(true);
+    setError(null);
+    try {
+      await responderConsulta(pedidoId, limpio);
+      setTexto('');
+      alMandar();
+    } catch (motivo) {
+      // El texto escrito se queda.
+      setError(mensajeDeError(motivo));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void mandar(e)} className="space-y-3 border-b border-borde px-5 py-4" aria-label="Responder en la consulta">
+      {error && (
+        <p role="alert" className="rounded border border-critico-borde bg-critico-fondo px-3 py-2 text-sm text-critico">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="respuestaTexto" className="text-xs font-medium text-tinta-suave">
+          Responder
+        </label>
+        <textarea
+          id="respuestaTexto"
+          rows={3}
+          maxLength={4000}
+          disabled={enviando}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          className="rounded border border-borde-fuerte bg-superficie px-3 py-1.5 text-sm text-tinta focus-visible:outline-none"
+        />
+      </div>
+      <div className="flex justify-end">
+        <Boton variante="primario" type="submit" disabled={enviando || texto.trim() === ''}>
+          {enviando ? 'Mandando…' : 'Mandar'}
         </Boton>
       </div>
     </form>
@@ -269,6 +328,7 @@ export function DetalleDePedido({
   pedidoId,
   version,
   puedeEscribir,
+  sesionUsuarioId = null,
   usuarios,
   clientes,
   alCambiar,
@@ -277,6 +337,8 @@ export function DetalleDePedido({
   /** Cambia cada vez que la pantalla recarga: el detalle se vuelve a pedir. */
   readonly version: number;
   readonly puedeEscribir: boolean;
+  /** La persona de la sesión: solo quien abrió la consulta la contesta (el servidor lo vuelve a comprobar). */
+  readonly sesionUsuarioId?: string | null;
   readonly usuarios: readonly Usuario[];
   readonly clientes: readonly Cliente[];
   readonly alCambiar: () => void;
@@ -384,6 +446,7 @@ export function DetalleDePedido({
         <Badge tono={estado.tono}>{estado.texto}</Badge>
         <Badge tono={prioridad.tono} conIcono={false}>Prioridad {prioridad.texto.toLowerCase()}</Badge>
         {pedido.recordarEl && <Badge tono="pendiente" conIcono={false}>Recordar el {formatearDia(pedido.recordarEl)}</Badge>}
+        {puedeEscribir && abierto && pedido.esperaRespuesta && <Badge tono="critico" conIcono={false}>Sin responder</Badge>}
         {pedido.derivadoASoporte && <Badge tono="proceso" conIcono={false}>Derivado a soporte</Badge>}
         {puedeEscribir && abierto && (
           <>
@@ -425,6 +488,21 @@ export function DetalleDePedido({
             alCambiar();
           }}
         />
+      )}
+
+      {pedido.creadoPorUsuarioId === pedido.solicitanteUsuarioId && (
+        <p className="border-b border-borde px-5 py-2 text-xs text-tinta-tenue">
+          Escrita por {pedido.solicitanteNombre} desde el sistema
+        </p>
+      )}
+
+      {!puedeEscribir && sesionUsuarioId === pedido.solicitanteUsuarioId && abierto && (
+        <CuadroDeRespuesta pedidoId={pedido.id} alMandar={alCambiar} />
+      )}
+      {!puedeEscribir && sesionUsuarioId === pedido.solicitanteUsuarioId && !abierto && (
+        <p className="border-b border-borde px-5 py-3 text-sm text-tinta-suave">
+          Si necesitás algo más, mandá una consulta nueva.
+        </p>
       )}
 
       {puedeEscribir && edicion && (
