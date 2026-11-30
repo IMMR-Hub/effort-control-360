@@ -40,7 +40,8 @@ export type Recurso =
   | 'horas'
   | 'resumen_horas'
   | 'actualizacion'
-  | 'pedido_equipo';
+  | 'pedido_equipo'
+  | 'consulta';
 
 export type Accion = 'ver' | 'crear' | 'editar' | 'eliminar' | 'aprobar' | 'exportar' | 'cerrar';
 
@@ -108,7 +109,7 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
   /*
    * REGLA VIGENTE DESDE 2026-09-24 (Daniel): SOLAMENTE dirección —Laura, Lili y
    * Daniel— puede hacer cambios. Todos los demás roles son de lectura, con
-   * exactamente dos excepciones, ambas explícitas y probadas en `rbac.test.ts`:
+   * exactamente tres excepciones, todas explícitas y probadas en `rbac.test.ts`:
    *
    *  - `horas: crear` — cada persona carga SUS horas (regla 10 de CLAUDE.md), y
    *    la ruta usa siempre el usuario de la sesión, nunca uno que llegue en la
@@ -116,6 +117,11 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
    *  - `actualizacion: crear` — el botón «Actualizar». Trae a la base lo que ya
    *    está en OneDrive y recalcula lo derivado; no cambia ningún dato de
    *    negocio que una persona haya escrito.
+   *  - `consulta: crear` — cada persona le escribe SU consulta a dirección
+   *    («Mis consultas»). La ruta usa siempre el usuario de la sesión como
+   *    solicitante y autor, nunca uno que llegue en la petición; los
+   *    destinatarios son siempre dirección. Dirección no la tiene: carga
+   *    pedidos con `pedido_equipo`.
    *
    * Cambiar su propia contraseña y su segundo factor no pasa por esta matriz:
    * son rutas de la propia cuenta (`/api/v1/mi/...`) que solo tocan al usuario
@@ -146,6 +152,7 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
     horas: ['ver', 'crear'],
     actualizacion: ['crear'],
     pedido_equipo: ['ver'],
+    consulta: ['crear'],
   },
 
   coordinador: {
@@ -168,6 +175,7 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
     horas: ['ver', 'crear'],
     actualizacion: ['crear'],
     pedido_equipo: ['ver'],
+    consulta: ['crear'],
   },
 
   auxiliar: {
@@ -188,6 +196,7 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
     horas: ['ver', 'crear'],
     actualizacion: ['crear'],
     pedido_equipo: ['ver'],
+    consulta: ['crear'],
   },
 
   revisor_balance: {
@@ -208,6 +217,7 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
     horas: ['ver', 'crear'],
     actualizacion: ['crear'],
     pedido_equipo: ['ver'],
+    consulta: ['crear'],
   },
 
   solo_lectura: {
@@ -225,6 +235,7 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
     constancia: ['ver'],
     regla_impositiva: ['ver'],
     pedido_equipo: ['ver'],
+    consulta: ['crear'],
   },
 });
 

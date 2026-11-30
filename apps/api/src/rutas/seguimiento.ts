@@ -3,7 +3,10 @@
  *
  * Los pedidos que un colaborador le hace a dirección (o que dirección anota por
  * él), con su conversación. Cada colaborador ve solo los suyos y sin las notas
- * internas; solo dirección escribe (regla 12).
+ * internas. Escribe dirección (regla 12), con una excepción: cada colaborador
+ * puede mandar SU consulta a dirección y responder en ella («Mis consultas»,
+ * `consulta: crear`). Esas dos rutas toman siempre el usuario de la sesión como
+ * solicitante y autor, y los destinatarios son siempre toda dirección activa.
  *
  * Tres reglas que esta ruta hace cumplir y no se delegan:
  *  - El alcance sale SIEMPRE de la sesión, nunca de la petición. Un pedido
@@ -123,6 +126,16 @@ const correccionSchema = z
   })
   .strict();
 
+/** Una consulta es solo texto (y, si quiere, un cliente): ningún id de persona viaja en el cuerpo. */
+const consultaNuevaSchema = z
+  .object({
+    texto: textoDeMensajeSchema,
+    clienteId: idSchema.nullable().default(null),
+  })
+  .strict();
+
+const respuestaDeConsultaSchema = z.object({ texto: textoDeMensajeSchema }).strict();
+
 const accionSchema = z.discriminatedUnion('accion', [
   z.object({ accion: z.literal('tildar') }).strict(),
   z.object({ accion: z.literal('destildar') }).strict(),
@@ -145,6 +158,24 @@ const accionSchema = z.discriminatedUnion('accion', [
 });
 
 type Accion = z.infer<typeof accionSchema>;
+
+const LARGO_DEL_ASUNTO = 80;
+
+/**
+ * El asunto de una consulta sale de su texto: la primera línea con contenido, con los
+ * espacios colapsados, hasta 80 caracteres. Si se corta, es en el último espacio (no a
+ * mitad de palabra) y termina en «…»; si no hay espacio, corta en 79 y agrega «…».
+ */
+export function asuntoDeConsulta(texto: string): string {
+  const primera = texto.split(/\r?\n/).find((linea) => linea.trim() !== '') ?? '';
+  const limpia = primera.replace(/\s+/g, ' ').trim();
+  if (limpia.length <= LARGO_DEL_ASUNTO) return limpia;
+  const ventana = limpia.slice(0, LARGO_DEL_ASUNTO - 1);
+  // El espacio puede estar justo en el límite: la palabra de la posición 79 ya está completa.
+  const corte = limpia[LARGO_DEL_ASUNTO - 1] === ' ' ? LARGO_DEL_ASUNTO - 1 : ventana.lastIndexOf(' ');
+  const cuerpo = corte > 0 ? ventana.slice(0, corte) : ventana;
+  return `${cuerpo.trimEnd()}…`;
+}
 
 /* --- Transiciones --------------------------------------------------------- */
 
@@ -238,6 +269,8 @@ interface ItemDeBandeja extends ItemPendiente {
   readonly solicitanteUsuarioId: string | null;
   /** Solo en EQUIPO: ya se derivó a soporte (false en CLIENTE). */
   readonly derivadoASoporte: boolean;
+  /** Solo en EQUIPO: la última palabra la tuvo quien preguntó (false en CLIENTE). */
+  readonly esperaRespuesta: boolean;
 }
 
 /* --- Utilidades ----------------------------------------------------------- */
@@ -440,6 +473,95 @@ export async function registrarRutasDeSeguimiento(
     return respuesta.code(201).send({ mensaje: mensajeASalida(mensaje, usuarios) });
   });
 
+  /**
+   * «Mis consultas»: un colaborador le escribe a dirección. Solicitante, autor y quien
+   * registra son SIEMPRE la sesión; los destinatarios son toda dirección activa. Nada se
+   * envía (REGLA 0-bis): es un pedido más en la bandeja de dirección.
+   */
+  app.post('/api/v1/seguimiento/consultas', async (peticion, respuesta) => {
+    const sujeto = autorizar(peticion, 'consulta', 'crear');
+    const cuerpo = consultaNuevaSchema.parse(peticion.body);
+    if (cuerpo.clienteId) exigirPermiso(sujeto, 'consulta', 'crear', cuerpo.clienteId);
+    await validarCliente(deps, cuerpo.clienteId);
+
+    const usuarios = await cargarUsuarios(deps);
+    const destinatarios = [...usuarios.values()].filter((u) => u.rol === 'direccion' && u.activo).map((u) => u.id);
+    if (destinatarios.length === 0) {
+      throw new ErrorDeAplicacion(409, 'No hay nadie de dirección activo para recibir la consulta.', 'sin_destinatarios');
+    }
+
+    const asunto = asuntoDeConsulta(cuerpo.texto);
+    const pedido = await deps.pedidosDelEquipo.crear({
+      solicitanteUsuarioId: sujeto.usuarioId,
+      destinatarioUsuarioIds: destinatarios,
+      clienteId: cuerpo.clienteId,
+      asunto,
+      prioridad: 'MEDIA',
+      recordarEl: null,
+      primerMensaje: { canal: 'MENSAJE', ocurridoEn: deps.ahora(), texto: cuerpo.texto },
+      registradoPorUsuarioId: sujeto.usuarioId,
+    });
+
+    await registrarEvento(deps.bitacora, peticion.log, {
+      usuarioId: sujeto.usuarioId,
+      accion: ACCIONES.PEDIDO_EQUIPO_CREADO,
+      entidad: 'pedido_equipo',
+      entidadId: pedido.id,
+      clienteId: pedido.clienteId,
+      datosDespues: {
+        origen: 'consulta',
+        solicitanteUsuarioId: pedido.solicitanteUsuarioId,
+        destinatarioUsuarioIds: pedido.destinatarioUsuarioIds,
+        asunto: pedido.asunto,
+        prioridad: pedido.prioridad,
+        recordarEl: pedido.recordarEl,
+        canal: 'MENSAJE',
+      },
+      ...contexto(peticion),
+    });
+
+    return respuesta.code(201).send({ pedido: pedidoASalida(pedido, usuarios, await cargarNombresDeClientes(deps)) });
+  });
+
+  /** El colaborador responde en SU consulta abierta. Una ajena es 404; una cerrada, 409. */
+  app.post('/api/v1/seguimiento/consultas/:id/mensajes', async (peticion, respuesta) => {
+    const sujeto = autorizar(peticion, 'consulta', 'crear');
+    const { id } = paramsId.parse(peticion.params);
+    const cuerpo = respuestaDeConsultaSchema.parse(peticion.body);
+
+    const encontrado = await deps.pedidosDelEquipo.buscar(id, { soloDe: sujeto.usuarioId });
+    if (!encontrado) throw noEncontrado();
+    if (!NO_TERMINALES.includes(encontrado.pedido.estado)) {
+      throw new ErrorDeAplicacion(409, 'La consulta ya está cerrada.', 'consulta_cerrada');
+    }
+
+    const mensaje = await deps.pedidosDelEquipo.agregarMensaje(
+      id,
+      datosDeMensaje(
+        { autorUsuarioId: sujeto.usuarioId, canal: 'MENSAJE', ocurridoEn: deps.ahora(), texto: cuerpo.texto },
+        false,
+        sujeto.usuarioId,
+      ),
+    );
+
+    await registrarEvento(deps.bitacora, peticion.log, {
+      usuarioId: sujeto.usuarioId,
+      accion: ACCIONES.PEDIDO_EQUIPO_MENSAJE,
+      entidad: 'pedido_equipo',
+      entidadId: id,
+      clienteId: encontrado.pedido.clienteId,
+      datosDespues: {
+        mensajeId: mensaje.id,
+        canal: mensaje.canal,
+        notaInterna: mensaje.notaInterna,
+        autorUsuarioId: mensaje.autorUsuarioId,
+      },
+      ...contexto(peticion),
+    });
+
+    return respuesta.code(201).send({ mensaje: mensajeASalida(mensaje, await cargarUsuarios(deps)) });
+  });
+
   /** Un mensaje no se edita ni se borra: la corrección es un mensaje nuevo que lo reemplaza. */
   app.post('/api/v1/seguimiento/mensajes/:id/correccion', async (peticion, respuesta) => {
     const sujeto = autorizar(peticion, 'pedido_equipo', 'editar');
@@ -550,6 +672,7 @@ export async function registrarRutasDeSeguimiento(
         periodo: null,
         solicitanteUsuarioId: p.solicitanteUsuarioId,
         derivadoASoporte: p.derivadoASoporte,
+        esperaRespuesta: p.esperaRespuesta,
       })),
       ...solicitudes.map((sol): ItemDeBandeja => ({
         tipo: 'CLIENTE',
@@ -564,6 +687,7 @@ export async function registrarRutasDeSeguimiento(
         periodo: sol.periodo,
         solicitanteUsuarioId: null,
         derivadoASoporte: false,
+        esperaRespuesta: false,
       })),
     ];
 

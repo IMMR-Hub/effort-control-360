@@ -17,7 +17,7 @@ import type { SolicitudAlmacenada } from '../src/puertos-dominio.js';
 import { construirServidor, type Dependencias } from '../src/servidor.js';
 import { registrarRutasDeAutenticacion } from '../src/rutas/autenticacion.js';
 import { registrarRutasDeContactos } from '../src/rutas/contactos.js';
-import { registrarRutasDeSeguimiento } from '../src/rutas/seguimiento.js';
+import { asuntoDeConsulta, registrarRutasDeSeguimiento } from '../src/rutas/seguimiento.js';
 import { hashearContrasena } from '../src/seguridad/credenciales.js';
 import { AlmacenEnMemoria } from '../src/seguridad/limites.js';
 import { nombreCookieSesion } from '../src/seguridad/sesiones.js';
@@ -805,5 +805,145 @@ describe('bandeja de pendientes y prioridad de solicitudes', () => {
     expect(r404.statusCode).toBe(404);
     expect(r404.body).toContain('Recurso inexistente.');
     expect(ctx.solicitudes.solicitudes[0]!.prioridad).toBe('MEDIA');
+  });
+});
+
+describe('consultas del colaborador', () => {
+  async function consultar(texto: unknown, cookie = ana, extra: Record<string, unknown> = {}) {
+    return ctx.app.inject({
+      method: 'POST', url: `${BASE}/consultas`, headers: { cookie }, payload: { texto, ...extra },
+    });
+  }
+
+  it('un colaborador manda una consulta y les llega a toda dirección', async () => {
+    const respuesta = await consultar('¿Me pasás el listado de timbrados?');
+    expect(respuesta.statusCode).toBe(201);
+    const { pedido } = JSON.parse(respuesta.body);
+
+    expect(pedido.solicitanteUsuarioId).toBe(ANA);
+    expect(pedido.creadoPorUsuarioId).toBe(ANA);
+    // Toda dirección activa, ninguna inactiva.
+    expect([...pedido.destinatarioUsuarioIds].sort()).toEqual([LAURA, LILI].sort());
+    expect(pedido.destinatarioUsuarioIds).not.toContain(EX_DIRECCION);
+    expect(pedido.prioridad).toBe('MEDIA');
+    expect(pedido.recordarEl).toBeNull();
+
+    expect(ctx.pedidos.mensajes).toHaveLength(1);
+    expect(ctx.pedidos.mensajes[0]).toMatchObject({
+      canal: 'MENSAJE', autorUsuarioId: ANA, registradoPorUsuarioId: ANA, notaInterna: false,
+    });
+
+    const bandeja = await ctx.app.inject({ method: 'GET', url: `${BASE}/pendientes`, headers: { cookie: direccion } });
+    const item = JSON.parse(bandeja.body).items.find((i: { id: string }) => i.id === pedido.id);
+    expect(item).toMatchObject({ tipo: 'EQUIPO', esperaRespuesta: true });
+
+    const evento = ctx.bitacora.filas.find((f) => f.accion === 'pedido_equipo.creado');
+    expect(evento).toMatchObject({ usuarioId: ANA, entidadId: pedido.id, datosDespues: { origen: 'consulta' } });
+  });
+
+  it('el asunto se arma del texto', () => {
+    expect(asuntoDeConsulta('  hola\n\nsegunda')).toBe('hola');
+    const largo = Array.from({ length: 40 }, () => 'palabra').join(' ');
+    const asunto = asuntoDeConsulta(largo);
+    expect(asunto.length).toBeLessThanOrEqual(80);
+    expect(asunto.endsWith('…')).toBe(true);
+    const cuerpo = asunto.slice(0, -1);
+    expect(largo.startsWith(cuerpo)).toBe(true);
+    expect(largo[cuerpo.length]).toBe(' ');
+    // Sin espacios: corta en 79 y agrega la elipsis.
+    expect(asuntoDeConsulta('x'.repeat(200))).toBe(`${'x'.repeat(79)}…`);
+    // Los espacios internos se colapsan.
+    expect(asuntoDeConsulta('a   b \t c')).toBe('a b c');
+  });
+
+  it('no acepta ningún id de persona ni nota interna en el cuerpo (400)', async () => {
+    for (const extra of [{ solicitanteUsuarioId: BETO }, { autorUsuarioId: BETO }, { notaInterna: true }]) {
+      const r = await consultar('hola', ana, extra);
+      expect(r.statusCode).toBe(400);
+    }
+    expect(ctx.pedidos.pedidos).toHaveLength(0);
+  });
+
+  it('un cliente fuera de su cartera da 403', async () => {
+    ctx.usuarios.usuarios.find((u) => u.id === ANA)!.veTodosLosClientes = false;
+    const r = await consultar('hola', ana, { clienteId: CLIENTE });
+    expect(r.statusCode).toBe(403);
+    expect(ctx.pedidos.pedidos).toHaveLength(0);
+  });
+
+  it('una consulta con un cliente de su cartera lo guarda', async () => {
+    const r = await consultar('hola', ana, { clienteId: CLIENTE });
+    expect(r.statusCode).toBe(201);
+    expect(JSON.parse(r.body).pedido.clienteId).toBe(CLIENTE);
+  });
+
+  it('un texto vacío o demasiado largo da 400', async () => {
+    expect((await consultar('   ')).statusCode).toBe(400);
+    expect((await consultar('x'.repeat(4001))).statusCode).toBe(400);
+    expect((await consultar('x'.repeat(4000))).statusCode).toBe(201);
+  });
+
+  it('dirección recibe 403 en las dos rutas', async () => {
+    expect((await consultar('hola', direccion)).statusCode).toBe(403);
+    const r = await ctx.app.inject({
+      method: 'POST', url: `${BASE}/consultas/${randomUUID()}/mensajes`, headers: { cookie: direccion }, payload: { texto: 'hola' },
+    });
+    expect(r.statusCode).toBe(403);
+  });
+
+  it('sin nadie de dirección activo da 409 sin_destinatarios', async () => {
+    for (const u of ctx.usuarios.usuarios) if (u.rol === 'direccion') u.activo = false;
+    const r = await consultar('hola');
+    expect(r.statusCode).toBe(409);
+    expect(r.body).toContain('sin_destinatarios');
+    expect(ctx.pedidos.pedidos).toHaveLength(0);
+  });
+
+  describe('responder', () => {
+    async function responder(id: string, texto: unknown, cookie = ana, extra: Record<string, unknown> = {}) {
+      return ctx.app.inject({
+        method: 'POST', url: `${BASE}/consultas/${id}/mensajes`, headers: { cookie }, payload: { texto, ...extra },
+      });
+    }
+    async function propia() {
+      return JSON.parse((await consultar('primera')).body).pedido as { id: string };
+    }
+
+    it('responde en su consulta abierta', async () => {
+      const { id } = await propia();
+      const r = await responder(id, 'una precisión más');
+      expect(r.statusCode).toBe(201);
+      const { mensaje } = JSON.parse(r.body);
+      expect(mensaje).toMatchObject({ autorUsuarioId: ANA, registradoPorUsuarioId: ANA, notaInterna: false, texto: 'una precisión más' });
+      expect(ctx.bitacora.filas.some((f) => f.accion === 'pedido_equipo.mensaje_agregado' && f.usuarioId === ANA)).toBe(true);
+    });
+
+    it('no acepta autor ni nota interna en el cuerpo (400)', async () => {
+      const { id } = await propia();
+      for (const extra of [{ autorUsuarioId: BETO }, { notaInterna: true }]) {
+        expect((await responder(id, 'hola', ana, extra)).statusCode).toBe(400);
+      }
+      expect((await responder(id, '   ')).statusCode).toBe(400);
+    });
+
+    it('una consulta ajena da 404', async () => {
+      const { id } = await propia();
+      expect((await responder(id, 'hola', beto)).statusCode).toBe(404);
+      expect((await responder(randomUUID(), 'hola')).statusCode).toBe(404);
+    });
+
+    it('una consulta propia resuelta o cancelada da 409 consulta_cerrada', async () => {
+      const { id } = await propia();
+      expect((await patch(id, { accion: 'tildar' })).statusCode).toBe(200);
+      const resuelta = await responder(id, 'hola');
+      expect(resuelta.statusCode).toBe(409);
+      expect(resuelta.body).toContain('consulta_cerrada');
+
+      expect((await patch(id, { accion: 'reabrir' })).statusCode).toBe(200);
+      expect((await patch(id, { accion: 'cancelar', motivo: 'ya no hace falta' })).statusCode).toBe(200);
+      const cancelada = await responder(id, 'hola');
+      expect(cancelada.statusCode).toBe(409);
+      expect(cancelada.body).toContain('consulta_cerrada');
+    });
   });
 });

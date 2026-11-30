@@ -446,10 +446,13 @@ agregá la entrada — el valor está en que siga creciendo.
     Daniel, 2026-09-24: *«Deja bien las reglas que SOLAMENTE Laura, Lili o yo
     podamos hacer cualquier cambio, incluido modificar el precio por hora»*.
     Todos los demás roles (`responsable`, `coordinador`, `auxiliar`,
-    `revisor_balance`, `solo_lectura`) son de **lectura**, con exactamente dos
+    `revisor_balance`, `solo_lectura`) son de **lectura**, con exactamente tres
     excepciones en `MATRIZ` (`rbac.ts`): `horas: crear` (cada persona carga SUS
-    horas, regla 10) y `actualizacion: crear` (el botón «Actualizar», que trae lo
-    que ya está en OneDrive y recalcula; no cambia datos que alguien escribió).
+    horas, regla 10), `actualizacion: crear` (el botón «Actualizar», que trae lo
+    que ya está en OneDrive y recalcula; no cambia datos que alguien escribió) y
+    `consulta: crear` («Mis consultas»: cada persona le escribe SU consulta a
+    dirección; la ruta usa siempre el usuario de la sesión como solicitante y
+    autor, nunca uno de la petición, y los destinatarios son siempre dirección).
     Cambiar la propia contraseña y el propio segundo factor no pasan por la matriz
     (`/api/v1/mi/...`, solo tocan al usuario de la sesión). **Esto lo hace cumplir
     `rbac.test.ts` → «solo dirección puede hacer cambios», que recorre TODA la
