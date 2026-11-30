@@ -155,10 +155,10 @@ def _guardar_ayuda():
     contenido = {"aviso": AVISO_AYUDA, "secciones": REGISTRO["secciones"], "entradas": REGISTRO["entradas"]}
     AYUDA_JSON.parent.mkdir(parents=True, exist_ok=True)
     AYUDA_JSON.write_text(json.dumps(contenido, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    # `public/ayuda/` es una carpeta generada: se borran solo ahí los .webp que ya no se nombran.
-    for archivo in AYUDA_IMG.glob("*.webp"):
-        if archivo.name not in REGISTRO["imagenes"]:
-            archivo.unlink()
+    # Nada se borra (REGLA 0): las imágenes que ya no se nombran se avisan y se dejan.
+    sobrantes = sorted(a.name for a in AYUDA_IMG.glob("*.webp") if a.name not in REGISTRO["imagenes"])
+    if sobrantes:
+        print("Imágenes de ayuda sin uso (no se borran): " + ", ".join(sobrantes))
 
 
 def P(texto, estilo="texto"):

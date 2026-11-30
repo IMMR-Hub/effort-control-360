@@ -16,8 +16,6 @@ type Carga =
   | { readonly estado: 'error' }
   | { readonly estado: 'listo'; readonly manual: ManualDeAyuda };
 
-const ID_DE_PREGUNTAS = '8-preguntas-frecuentes';
-
 function Bloque({ bloque, titulo }: { readonly bloque: BloqueDeAyuda; readonly titulo: string }): JSX.Element {
   switch (bloque.tipo) {
     case 'subtitulo':
@@ -233,6 +231,16 @@ export function ContenidoDeAyuda({
     );
   }
 
+  const preguntas = manual.entradas.filter((e) => e.tipo === 'pregunta');
+  const preguntasFrecuentes = (
+    <Tarjeta>
+      <EncabezadoTarjeta titulo="Preguntas frecuentes" />
+      <div className="px-5">
+        <ListaDeEntradas entradas={preguntas} alElegir={elegirEntrada} />
+      </div>
+    </Tarjeta>
+  );
+
   const hayConsulta = consulta.trim().length > 0 && tienePalabrasUtiles(consulta);
 
   if (hayConsulta && resultados.length > 0) {
@@ -263,19 +271,13 @@ export function ContenidoDeAyuda({
   }
 
   if (hayConsulta) {
-    const preguntas = manual.entradas.filter((e) => e.seccionId === ID_DE_PREGUNTAS);
     return (
       <div className="space-y-4">
         {buscador}
         <p className="text-sm text-tinta-suave">
           {`No encontré nada para «${consulta.trim()}». Probá con otras palabras o preguntale a Laura o Lili: ellas lo anotan en Seguimiento → Equipo.`}
         </p>
-        <Tarjeta>
-          <EncabezadoTarjeta titulo="Preguntas frecuentes" />
-          <div className="px-5">
-            <ListaDeEntradas entradas={preguntas} alElegir={elegirEntrada} />
-          </div>
-        </Tarjeta>
+        {preguntasFrecuentes}
       </div>
     );
   }
@@ -304,6 +306,7 @@ export function ContenidoDeAyuda({
           ))}
         </ul>
       </Tarjeta>
+      {!pantalla && preguntasFrecuentes}
     </div>
   );
 }

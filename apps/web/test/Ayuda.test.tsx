@@ -130,6 +130,25 @@ describe('Ayuda en la aplicación', { timeout: 40_000 }, () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Preguntas frecuentes')).toBeInTheDocument();
+    // La lista no es solo el encabezado: trae preguntas reales del manual.
+    expect(screen.getByRole('button', { name: 'Subí un archivo a OneDrive y no aparece.' })).toBeInTheDocument();
+  });
+
+  it('sin búsqueda, la pantalla Ayuda muestra el índice y las preguntas frecuentes debajo', async () => {
+    await abrirPantallaAyuda();
+    expect(await screen.findByRole('list', { name: 'Índice de la ayuda' })).toBeInTheDocument();
+    expect(screen.getByText('Preguntas frecuentes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Subí un archivo a OneDrive y no aparece.' })).toBeInTheDocument();
+  });
+
+  it('al cerrar el panel con Escape el foco vuelve al botón «?»', async () => {
+    await montarAplicacion();
+    const boton = await screen.findByRole('button', { name: 'Ayuda de esta pantalla' });
+    fireEvent.click(boton);
+    const panel = await screen.findByRole('dialog', { name: 'Ayuda' });
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ayuda de esta pantalla' }));
   });
 
   it('con la búsqueda vacía o «cómo hago» se ve el índice de secciones', async () => {

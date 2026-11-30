@@ -50,7 +50,9 @@ describe('manual.json (lo genera generar_pdfs.py)', () => {
     ];
     expect(textos.length).toBeGreaterThan(0);
     for (const texto of textos) {
-      expect(/<(?!\/?(b|i)>|br\/>)[^>]*>/.test(texto), texto).toBe(false);
+      // Misma gramática que `TextoConMarcado`: <b>…</b> e <i>…</i> sin anidar y <br/>.
+      const sinMarcado = texto.replace(/<b>[^<]*<\/b>|<i>[^<]*<\/i>|<br\/>/g, '');
+      expect(sinMarcado.includes('<'), texto).toBe(false);
     }
   });
 

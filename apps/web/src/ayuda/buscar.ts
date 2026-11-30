@@ -132,7 +132,7 @@ function partesDeBloques(bloques: readonly BloqueDeAyuda[]): Parte[] {
   return partes;
 }
 
-function unidadesDe(manual: ManualDeAyuda): Unidad[] {
+function construirUnidades(manual: ManualDeAyuda): Unidad[] {
   const unidades: Unidad[] = [];
   let orden = 0;
   for (const s of manual.secciones) {
@@ -155,6 +155,18 @@ function unidadesDe(manual: ManualDeAyuda): Unidad[] {
       partes: [parteDe(e.titulo, PESO_TITULO), parteDe(e.texto, PESO_TEXTO)],
       orden: orden++,
     });
+  }
+  return unidades;
+}
+
+const UNIDADES_POR_MANUAL = new WeakMap<ManualDeAyuda, readonly Unidad[]>();
+
+/** Las unidades se arman una vez por manual, no en cada tecla. */
+function unidadesDe(manual: ManualDeAyuda): readonly Unidad[] {
+  let unidades = UNIDADES_POR_MANUAL.get(manual);
+  if (!unidades) {
+    unidades = construirUnidades(manual);
+    UNIDADES_POR_MANUAL.set(manual, unidades);
   }
   return unidades;
 }

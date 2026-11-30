@@ -6,7 +6,7 @@
  * `null` significa que ya se confirmó que no hay ninguna.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 
 import type { FiltroDeNivel } from './ui/etiquetas.js';
@@ -86,9 +86,10 @@ function AppShell() {
   const PantallaActual = PANTALLAS[pantallaActiva];
   const { nivel: nivelInicial, clienteId: clienteInicial, colaboradorId: colaboradorInicial, pestana: pestanaInicial } =
     opcionesDeLlegada;
+  const [ayudaAbierta, setAyudaAbierta] = useState(false);
+  const botonDeAyuda = useRef<HTMLButtonElement>(null);
   // Las pantallas leen sus opciones iniciales solo al montarse. Una llegada que pide pestaña cambia esta
   // clave y remonta la pantalla, así también cambia de pestaña si ya estaba abierta.
-  const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const [llegadasConPestana, setLlegadasConPestana] = useState(0);
 
   // Un filtro pedido por un indicador vale solo para esa llegada: entrar
@@ -113,6 +114,7 @@ function AppShell() {
           <div className="flex justify-end px-4 pt-3 sm:px-6">
             <button
               type="button"
+              ref={botonDeAyuda}
               onClick={() => setAyudaAbierta(true)}
               aria-label="Ayuda de esta pantalla"
               title="Ayuda de esta pantalla"
@@ -131,7 +133,12 @@ function AppShell() {
           {...(pestanaInicial ? { pestanaInicial } : {})}
         />
       </div>
-      {ayudaAbierta && <PanelDeAyuda pantalla={pantallaActiva} alCerrar={() => setAyudaAbierta(false)} />}
+      {ayudaAbierta && <PanelDeAyuda pantalla={pantallaActiva} alCerrar={() => {
+          setAyudaAbierta(false);
+          // El foco vuelve al botón «?» que abrió el panel.
+          botonDeAyuda.current?.focus();
+        }}
+      />}
     </div>
   );
 }
