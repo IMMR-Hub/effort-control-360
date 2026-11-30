@@ -376,12 +376,11 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
     return this.conEspera(pedido);
   }
 
-  /** Mismo cálculo que el repositorio real: el último mensaje no interno, por `creadoEn`. */
+  /** Mismo cálculo que el repositorio real: el último mensaje no interno, por `creadoEn` y, en empate, por `id` mayor. */
   private conEspera(pedido: PedidoAlmacenado): PedidoAlmacenado {
     const ultimo = this.mensajes
-      .map((m, orden) => ({ m, orden }))
-      .filter(({ m }) => m.pedidoId === pedido.id && !m.notaInterna)
-      .sort((a, b) => b.m.creadoEn.getTime() - a.m.creadoEn.getTime() || b.orden - a.orden)[0]?.m;
+      .filter((m) => m.pedidoId === pedido.id && !m.notaInterna)
+      .sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))[0];
     return {
       ...pedido,
       esperaRespuesta:

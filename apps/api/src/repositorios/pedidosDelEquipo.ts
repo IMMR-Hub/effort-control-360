@@ -55,11 +55,15 @@ interface UltimoMensajePublico {
   readonly registradoPorUsuarioId: string;
 }
 
-/** Trae solo el último mensaje no interno: las notas internas ni prenden ni apagan «espera respuesta». */
+/**
+ * Trae solo el último mensaje no interno: las notas internas ni prenden ni apagan «espera respuesta».
+ * Criterio de desempate único (el mismo en `buscar` y en el doble de pruebas): el más reciente por
+ * `creadoEn` y, si coinciden, el de mayor `id`.
+ */
 const CON_ULTIMO_MENSAJE_PUBLICO = {
   mensajes: {
     where: { notaInterna: false },
-    orderBy: [{ creadoEn: 'desc' }],
+    orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
     take: 1,
     select: { autorUsuarioId: true, registradoPorUsuarioId: true },
   },
@@ -172,11 +176,17 @@ export class PedidosDelEquipoPrisma implements RepositorioDePedidosDelEquipo {
     if (!fila) return null;
     const { mensajes, ...pedido } = fila;
     // Se calcula de la lista ya traída (sin las notas internas si hay alcance propio);
-    // el orden de la lista es por `ocurridoEn`, así que el último se elige por `creadoEn`.
+    // el orden de la lista es por `ocurridoEn`, así que el último se elige por `creadoEn` y, en empate, por `id` mayor
+    // (mismo criterio que el include de las demás consultas).
     const ultimo = mensajes
       .filter((m) => !m.notaInterna)
       .reduce<(typeof mensajes)[number] | undefined>(
-        (masNuevo, m) => (!masNuevo || m.creadoEn > masNuevo.creadoEn ? m : masNuevo),
+        (masNuevo, m) =>
+          !masNuevo ||
+          m.creadoEn > masNuevo.creadoEn ||
+          (m.creadoEn.getTime() === masNuevo.creadoEn.getTime() && m.id > masNuevo.id)
+            ? m
+            : masNuevo,
         undefined,
       );
     return { pedido: aPedido(pedido, ultimo), mensajes };
