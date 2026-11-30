@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 
 import type { Pantalla } from '../layout/Encabezado.js';
+import { useSesion } from '../contexts/SesionContext.js';
+import { FormularioDeConsulta } from '../pantallas/seguimiento/FormularioDeConsulta.js';
 import { Boton, CampoTexto, EncabezadoTarjeta, Tarjeta } from '../ui/Primitivos.jsx';
 import { buscar, seccionesDePantalla, tienePalabrasUtiles, type ResultadoDeAyuda } from './buscar.js';
 import { cargarManual } from './cargarManual.js';
@@ -135,6 +137,30 @@ function SeccionVisible({
   );
 }
 
+/**
+ * «Escribinos»: lo que la persona no encontró en el manual se lo manda a dirección
+ * con el mismo formulario de «Nueva consulta» de Seguimiento → Equipo.
+ */
+function Escribinos({ introduccion }: { readonly introduccion?: string }): JSX.Element {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-tinta-suave">{introduccion ?? '¿No encontraste la respuesta?'}</p>
+      {abierto ? (
+        <Tarjeta>
+          <FormularioDeConsulta alCancelar={() => setAbierto(false)} />
+        </Tarjeta>
+      ) : (
+        <div>
+          <Boton variante="primario" onClick={() => setAbierto(true)}>
+            Escribinos
+          </Boton>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ContenidoDeAyuda({
   pantalla,
   enfocarBuscador = false,
@@ -146,6 +172,9 @@ export function ContenidoDeAyuda({
   const [carga, setCarga] = useState<Carga>({ estado: 'cargando' });
   const [consulta, setConsulta] = useState('');
   const [vista, setVista] = useState<Vista>(null);
+  const { sesion } = useSesion();
+  // Dirección es quien recibe las consultas: no se escribe a sí misma.
+  const puedeEscribir = sesion != null && sesion.rol !== 'direccion';
 
   useEffect(() => {
     let vigente = true;
@@ -266,6 +295,7 @@ export function ContenidoDeAyuda({
             ))}
           </ul>
         </Tarjeta>
+        {puedeEscribir && <Escribinos />}
       </div>
     );
   }
@@ -274,9 +304,11 @@ export function ContenidoDeAyuda({
     return (
       <div className="space-y-4">
         {buscador}
-        <p className="text-sm text-tinta-suave">
-          {`No encontré nada para «${consulta.trim()}». Probá con otras palabras o preguntale a Laura o Lili: ellas lo anotan en Seguimiento → Equipo.`}
-        </p>
+        {puedeEscribir ? (
+          <Escribinos introduccion={`No encontré nada para «${consulta.trim()}». Probá con otras palabras o escribinos.`} />
+        ) : (
+          <p className="text-sm text-tinta-suave">{`No encontré nada para «${consulta.trim()}». Probá con otras palabras.`}</p>
+        )}
         {preguntasFrecuentes}
       </div>
     );

@@ -6,6 +6,7 @@
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ProveedorDeSesion } from '../src/contexts/SesionContext.js';
 import { cargarManual } from '../src/ayuda/cargarManual.js';
 import { ContenidoDeAyuda } from '../src/ayuda/ContenidoDeAyuda.js';
 import { crearFetchMock, respuestaJson } from './ayuda-fetch-mock.js';
@@ -120,18 +121,70 @@ describe('Ayuda en la aplicación', { timeout: 40_000 }, () => {
     expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument();
   });
 
-  it('una búsqueda sin resultados dice qué hacer y deja las preguntas frecuentes debajo', async () => {
+  it('dirección no ve «Escribinos»: sin resultados, su mensaje dice solo «Probá con otras palabras.» y deja las preguntas frecuentes debajo', async () => {
     await abrirPantallaAyuda();
     fireEvent.change(screen.getByRole('searchbox', { name: '¿Cómo hago…?' }), { target: { value: 'zzzqqq' } });
 
     expect(
       await screen.findByText(
-        'No encontré nada para «zzzqqq». Probá con otras palabras o preguntale a Laura o Lili: ellas lo anotan en Seguimiento → Equipo.',
+        'No encontré nada para «zzzqqq». Probá con otras palabras.',
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Escribinos' })).not.toBeInTheDocument();
     expect(screen.getByText('Preguntas frecuentes')).toBeInTheDocument();
     // La lista no es solo el encabezado: trae preguntas reales del manual.
     expect(screen.getByRole('button', { name: 'Subí un archivo a OneDrive y no aparece.' })).toBeInTheDocument();
+  });
+
+  it('sin resultados, un colaborador ve «Escribinos» y manda la consulta desde la Ayuda', async () => {
+    mockearPanel('responsable');
+    mock.mockDeRuta('POST /api/v1/seguimiento/consultas', () =>
+      respuestaJson(
+        {
+          pedido: {
+            id: 'p1',
+            destinatarioUsuarioIds: ['u-d1'],
+            destinatarioNombres: ['Dirección Uno'],
+          },
+        },
+        { status: 201 },
+      ),
+    );
+    await abrirPantallaAyuda();
+    fireEvent.change(screen.getByRole('searchbox', { name: '¿Cómo hago…?' }), { target: { value: 'zzzqqq' } });
+
+    expect(
+      await screen.findByText('No encontré nada para «zzzqqq». Probá con otras palabras o escribinos.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Escribinos' }));
+    const cuadro = await screen.findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras');
+    fireEvent.change(cuadro, { target: { value: 'No me aparece el cliente' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mandar' }));
+
+    expect(await screen.findByText(/Listo: les llegó a Dirección Uno/)).toBeInTheDocument();
+    await waitFor(() => expect(mock.llamadasA('POST /api/v1/seguimiento/consultas')).toHaveLength(1));
+    const cuerpo = JSON.parse(String((mock.llamadasA('POST /api/v1/seguimiento/consultas')[0]![1] as RequestInit).body));
+    expect(cuerpo).toEqual({ texto: 'No me aparece el cliente', clienteId: null });
+  });
+
+  it('con resultados, un colaborador ve abajo «¿No encontraste la respuesta? Escribinos»', async () => {
+    mockearPanel('responsable');
+    await abrirPantallaAyuda();
+    fireEvent.change(screen.getByRole('searchbox', { name: '¿Cómo hago…?' }), {
+      target: { value: 'subí un archivo y no aparece' },
+    });
+    await screen.findByRole('list', { name: 'Resultados' });
+    expect(screen.getByText('¿No encontraste la respuesta?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Escribinos' })).toBeInTheDocument();
+  });
+
+  it('con resultados, dirección no ve «Escribinos»', async () => {
+    await abrirPantallaAyuda();
+    fireEvent.change(screen.getByRole('searchbox', { name: '¿Cómo hago…?' }), {
+      target: { value: 'subí un archivo y no aparece' },
+    });
+    await screen.findByRole('list', { name: 'Resultados' });
+    expect(screen.queryByRole('button', { name: 'Escribinos' })).not.toBeInTheDocument();
   });
 
   it('sin búsqueda, la pantalla Ayuda muestra el índice y las preguntas frecuentes debajo', async () => {
@@ -164,12 +217,20 @@ describe('Ayuda en la aplicación', { timeout: 40_000 }, () => {
 describe('ContenidoDeAyuda', () => {
   it('si la carga del manual falla, lo dice y no queda en blanco', async () => {
     vi.mocked(cargarManual).mockRejectedValueOnce(new Error('chunk viejo'));
-    render(<ContenidoDeAyuda />);
+    render(
+      <ProveedorDeSesion>
+        <ContenidoDeAyuda />
+      </ProveedorDeSesion>,
+    );
     expect(await screen.findByText('No se pudo cargar la ayuda. Recargá la página.')).toBeInTheDocument();
   });
 
   it('una sección con imagen la muestra perezosa, con el título como texto alternativo', async () => {
-    render(<ContenidoDeAyuda pantalla="panel" />);
+    render(
+      <ProveedorDeSesion>
+        <ContenidoDeAyuda pantalla="panel" />
+      </ProveedorDeSesion>,
+    );
     const imagen = await screen.findByRole('img', { name: 'Panel general' });
     expect(imagen).toHaveAttribute('src', '/ayuda/p01-panel-general.webp');
     expect(imagen).toHaveAttribute('loading', 'lazy');

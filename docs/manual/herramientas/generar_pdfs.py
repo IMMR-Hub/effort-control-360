@@ -492,9 +492,10 @@ def _armar_manual():
         ["<b>Dirección</b> (Laura, Lili, Daniel)", "Todos los clientes.", "Todo: clientes, vencimientos, alertas, "
          "usuarios, reglas. Es el único rol que hace cambios."],
         ["<b>Responsable</b> (Analía, Ara, Ari, Sandra, Bea, Pedro)", "Solo los clientes de su cartera.",
-         "Solo dos cosas: cargar <b>sus propias horas</b> y apretar <b>«Actualizar ahora»</b> (en Faltantes), que "
-         "trae lo nuevo de OneDrive y recalcula. Todo lo demás es de lectura. En Seguimiento → Equipo ve "
-         "<b>solo sus propios pedidos</b> y las respuestas, nunca las notas internas de dirección."],
+         "Solo tres cosas: cargar <b>sus propias horas</b>, apretar <b>«Actualizar ahora»</b> (en Faltantes), que "
+         "trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección. Todo lo demás "
+         "es de lectura. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
+         "notas internas de dirección. Puede contestar en sus consultas mientras están abiertas o en curso."],
     ], [4.4, 4.4, 8.6]))
     h.append(Spacer(1, 6))
     h.append(P("La <b>cartera</b> es la lista de clientes que lleva cada persona, según la planilla de clientes de EFFORT. "
@@ -510,7 +511,8 @@ def _armar_manual():
     h.append(P("La ayuda", "h2"))
     h.append(P("<b>«Ayuda»</b> en el menú tiene el buscador <b>«¿Cómo hago…?»</b> y todo este manual. El botón "
                "<b>«?»</b>, arriba a la derecha de cualquier pantalla, abre la explicación de esa pantalla sin salir de "
-               "ella. Si no encontrás lo que buscás, preguntale a Laura o Lili."))
+               "ella. Si no encontrás lo que buscás, el botón <b>«Escribinos»</b> (en la búsqueda de la Ayuda; no lo ve "
+               "dirección) manda tu consulta a dirección."))
     h.append(P("Los filtros: cómo buscar", "h2"))
     h += puntos([
         "<b>«Mostrar»</b> (fechas): «Todas las fechas», «Por mes», «Fecha exacta», «Desde – hasta», «Últimos 15 / "
@@ -582,6 +584,18 @@ def _armar_manual():
                "conversación. Así nada se pierde en el WhatsApp ni en el correo."))
     h.append(imagen("d05-seguimiento-equipo.png", 17.2, alto_max=900))
     h.append(Spacer(1, 6))
+    h.append(P("Mandar una consulta (colaboradores)", "h2"))
+    h += puntos([
+        "Quien no es de dirección ve el botón <b>«Nueva consulta»</b>: «Contanos qué necesitás o qué pasó, con tus "
+        "palabras» y, si querés, «Cliente relacionado (opcional)». Al mandarla, le llega <b>a toda dirección a la "
+        "vez</b>, con prioridad Media, y aparece en Pendientes. No sale ningún correo ni mensaje: se ve en el sistema.",
+        "La respuesta la ves en <b>Seguimiento → Equipo</b>. Mientras la consulta está abierta o en curso podés "
+        "contestar con «Responder». Dirección ve la etiqueta <b>«Sin responder»</b> cuando lo último que se escribió "
+        "lo escribió el colaborador.",
+        "Si la consulta se cerró o se canceló, queda solo para leer y dice «Si necesitás algo más, mandá una "
+        "consulta nueva.». Las consultas dicen «Escrita por (tu nombre) desde el sistema».",
+        "También podés mandarla desde la Ayuda con <b>«Escribinos»</b>: es el mismo formulario.",
+    ])
     h.append(P("Qué ves", "h2"))
     h += puntos([
         "Arriba, la lista de pedidos: «Abiertos», «Cerrados» (resueltos y cancelados) y, solo dirección, «Soporte».",
@@ -926,7 +940,7 @@ def _armar_manual():
         ("Me olvidé la contraseña o cambié de celular.", "Avisale a Daniel."),
         ("Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?", "Si la diferencia es de hasta 20 guaraníes, el sistema la toma como redondeo del proveedor y no la cuenta como riesgo de multa. Si pasa de 20 guaraníes (21 o más), te avisa y una persona de dirección decide qué hacer con ese comprobante. Lo que queda dentro de los 20 guaraníes no se borra: sigue guardado, solo deja de contar como riesgo."),
         ("En Seguimiento, ¿«Recordar el» le manda un aviso a alguien?", "No. «Recordar el» es solo una marca en esa pantalla y nada más. No manda ningún correo ni mensaje, ni a vos ni al cliente."),
-        ("Necesito pedirle algo a dirección. ¿Cómo lo hago?", "Vos no cargás pedidos: los crea dirección. Los tuyos los ves en Seguimiento → Equipo, con las respuestas. Si necesitás algo, avisale a dirección y lo cargan ahí."),
+        ("Necesito pedirle algo a dirección. ¿Cómo lo hago?", "Mandale una consulta: en Seguimiento → Equipo tocá «Nueva consulta», o en la Ayuda tocá «Escribinos». Contá con tus palabras qué necesitás o qué pasó (y, si querés, el cliente relacionado). Le llega a toda dirección a la vez; no sale ningún correo ni mensaje. La respuesta la ves en Seguimiento → Equipo, y mientras la consulta esté abierta o en curso podés contestar ahí mismo. Si dirección ya cargó un pedido a tu nombre, también lo ves ahí y podés contestarlo."),
         ("El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?", "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y las tarjetas te llevan a su pantalla con el mismo filtro ya puesto, salvo «Clientes activos», que abre Clientes sin filtro."),
     ]
     with _en_silencio():
