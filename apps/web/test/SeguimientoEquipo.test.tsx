@@ -62,6 +62,7 @@ function unPedido(datos: Record<string, unknown> = {}) {
     destinatarioNombres: ['Laura Pérez'],
     creadoPorUsuarioId: 'u-laura',
     esperaRespuesta: false,
+    escritaDesdeElSistema: false,
     ...datos,
   };
 }
@@ -899,6 +900,7 @@ describe('«Mis consultas» (2026-11-30)', () => {
 
     const creada = unPedido({
       creadoPorUsuarioId: 'u-ana',
+      escritaDesdeElSistema: true,
       destinatarioUsuarioIds: ['u-laura', 'u-lili'],
       destinatarioNombres: ['Laura Pérez', 'Lili Benítez'],
     });
@@ -1001,8 +1003,32 @@ describe('«Mis consultas» (2026-11-30)', () => {
     expect(screen.queryByLabelText('Responder')).not.toBeInTheDocument();
   });
 
+  it('sin las banderas del servidor no hay línea de origen ni insignia, aunque creador y solicitante coincidan', async () => {
+    // Un pedido que dirección se cargó a sí misma: creadoPor === solicitante, pero el servidor
+    // manda las dos banderas en false y la pantalla no las deduce.
+    const propio = unPedido({
+      solicitanteUsuarioId: 'u-laura',
+      solicitanteNombre: 'Laura Pérez',
+      creadoPorUsuarioId: 'u-laura',
+      esperaRespuesta: false,
+      escritaDesdeElSistema: false,
+    });
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [propio] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: propio, mensajes: [unMensaje({ autorUsuarioId: 'u-laura', autorNombre: 'Laura Pérez' })] }),
+    );
+    await montar({ pestana: 'equipo' });
+
+    const tabla = await screen.findByRole('table', { name: 'Pedidos del equipo' });
+    expect(within(tabla).queryByText('Sin responder')).not.toBeInTheDocument();
+    await usuario.click(within(tabla).getByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    await screen.findByRole('button', { name: 'Agregar mensaje' });
+    expect(screen.queryByText(/desde el sistema/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin responder')).not.toBeInTheDocument();
+  });
+
   it('dirección ve «Sin responder» y «Escrita por … desde el sistema»', async () => {
-    const esperando = unPedido({ creadoPorUsuarioId: 'u-ana', esperaRespuesta: true });
+    const esperando = unPedido({ creadoPorUsuarioId: 'u-ana', esperaRespuesta: true, escritaDesdeElSistema: true });
     mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [esperando] }));
     mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
       respuestaJson({ pedido: esperando, mensajes: [unMensaje()] }),

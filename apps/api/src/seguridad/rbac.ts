@@ -75,9 +75,11 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
     contacto: ['ver', 'crear', 'exportar'],
     constancia: ['ver', 'exportar'],
     /*
-     * Pedidos del equipo (regla 12: solo dirección escribe). Los demás roles
-     * ven solo los pedidos que les corresponden; ese filtro vive en el
-     * repositorio, no acá (spec §5.3).
+     * Pedidos del equipo (regla 12): crear, editar y responder pedidos por
+     * esta vía es solo de dirección. Los demás roles ven solo los pedidos
+     * que les corresponden (ese filtro vive en el repositorio, no acá, spec
+     * §5.3) y escriben únicamente por `consulta: crear` («Mis consultas»):
+     * SU consulta a dirección y sus respuestas en ella.
      */
     pedido_equipo: ['ver', 'crear', 'editar'],
     /**

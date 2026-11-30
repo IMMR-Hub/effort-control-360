@@ -225,6 +225,65 @@ describeSiHayBase('pedidos del equipo contra PostgreSQL real', () => {
     expect(await espera()).toBe(true);
   });
 
+  // «Último mensaje» = el último en el orden en que se muestra el hilo (`ocurridoEn`, después
+  // `creadoEn`, después `id`), sin notas internas ni mensajes reemplazados por una corrección.
+  // Se prueba en las dos lecturas: el include de `listar` y el cálculo de `buscar`.
+  it('dirección corrige una respuesta vieja después de que el colaborador escribió: sigue esperando respuesta', async () => {
+    const pedido = await crearPedido(ANA, 'Corrección de respuesta vieja');
+    const mensaje = (autor: string, hora: string) => ({
+      autorUsuarioId: autor,
+      canal: 'MENSAJE',
+      ocurridoEn: new Date(`2026-11-27T${hora}:00Z`),
+      texto: `Mensaje de ${hora}`,
+      notaInterna: false,
+      registradoPorUsuarioId: autor,
+    });
+    const espera = async () => ({
+      buscar: (await repo.buscar(pedido.id, ALCANCE_DIRECCION))!.pedido.esperaRespuesta,
+      listar: (await repo.listar(ALCANCE_DIRECCION, {})).find((p) => p.id === pedido.id)!.esperaRespuesta,
+    });
+
+    await new Promise((r) => setTimeout(r, 15));
+    const respuesta = await repo.agregarMensaje(pedido.id, mensaje(LAURA, '13:00'));
+    await new Promise((r) => setTimeout(r, 15));
+    await repo.agregarMensaje(pedido.id, mensaje(ANA, '14:00'));
+    expect(await espera()).toEqual({ buscar: true, listar: true });
+
+    // La corrección se crea última pero conserva la hora de la respuesta vieja.
+    await new Promise((r) => setTimeout(r, 15));
+    await repo.corregirMensaje(respuesta.id, { ...mensaje(LAURA, '13:00'), texto: 'Respuesta corregida' });
+    expect(await espera()).toEqual({ buscar: true, listar: true });
+  });
+
+  it('dirección registra tarde una llamada anterior al mensaje del colaborador: sigue esperando respuesta', async () => {
+    const pedido = await crearPedido(ANA, 'Llamada registrada tarde');
+    const espera = async () => ({
+      buscar: (await repo.buscar(pedido.id, ALCANCE_DIRECCION))!.pedido.esperaRespuesta,
+      listar: (await repo.listar(ALCANCE_DIRECCION, {})).find((p) => p.id === pedido.id)!.esperaRespuesta,
+    });
+
+    await new Promise((r) => setTimeout(r, 15));
+    await repo.agregarMensaje(pedido.id, {
+      autorUsuarioId: ANA,
+      canal: 'MENSAJE',
+      ocurridoEn: new Date('2026-11-27T14:00:00Z'),
+      texto: 'Mensaje de Ana',
+      notaInterna: false,
+      registradoPorUsuarioId: ANA,
+    });
+    // Se registra después (creadoEn posterior) una llamada que ocurrió antes (13:00).
+    await new Promise((r) => setTimeout(r, 15));
+    await repo.agregarMensaje(pedido.id, {
+      autorUsuarioId: LAURA,
+      canal: 'LLAMADA',
+      ocurridoEn: new Date('2026-11-27T13:00:00Z'),
+      texto: 'Llamada de esa mañana',
+      notaInterna: false,
+      registradoPorUsuarioId: LAURA,
+    });
+    expect(await espera()).toEqual({ buscar: true, listar: true });
+  });
+
   it('la base rechaza borrar un mensaje', async () => {
     const pedido = await crearPedido(ANA, 'Mensaje indeleble');
     const { mensajes } = (await repo.buscar(pedido.id, ALCANCE_DIRECCION))!;

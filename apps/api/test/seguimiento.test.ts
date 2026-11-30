@@ -947,3 +947,56 @@ describe('consultas del colaborador', () => {
     });
   });
 });
+
+describe('banderas esperaRespuesta y escritaDesdeElSistema (las calcula el servidor)', () => {
+  interface Banderas { esperaRespuesta: boolean; escritaDesdeElSistema: boolean }
+
+  async function vistas(id: string) {
+    const detalle = await ctx.app.inject({ method: 'GET', url: `${BASE}/pedidos-equipo/${id}`, headers: { cookie: direccion } });
+    const lista = await ctx.app.inject({ method: 'GET', url: `${BASE}/pedidos-equipo`, headers: { cookie: direccion } });
+    const pendientes = await ctx.app.inject({ method: 'GET', url: `${BASE}/pendientes`, headers: { cookie: direccion } });
+    return {
+      detalle: JSON.parse(detalle.body).pedido as Banderas,
+      lista: (JSON.parse(lista.body).pedidos as (Banderas & { id: string })[]).find((p) => p.id === id)!,
+      pendiente: (JSON.parse(pendientes.body).items as { id: string; esperaRespuesta: boolean }[]).find((i) => i.id === id)!,
+    };
+  }
+
+  it('un pedido que dirección se carga a sí misma no espera respuesta ni es «escrito desde el sistema»', async () => {
+    const creado = await crearPedido({ solicitanteUsuarioId: LAURA });
+    // El dato crudo del repositorio sí da «espera»: la última palabra es de la solicitante.
+    expect((await ctx.pedidos.buscar(creado.id, { todo: true }))!.pedido.esperaRespuesta).toBe(true);
+    expect(creado).toMatchObject({ esperaRespuesta: false, escritaDesdeElSistema: false });
+
+    const { detalle, lista, pendiente } = await vistas(creado.id);
+    expect(detalle).toMatchObject({ esperaRespuesta: false, escritaDesdeElSistema: false });
+    expect(lista).toMatchObject({ esperaRespuesta: false, escritaDesdeElSistema: false });
+    expect(pendiente.esperaRespuesta).toBe(false);
+  });
+
+  it('un pedido que dirección carga en nombre de un colaborador tampoco', async () => {
+    const creado = await crearPedido({ solicitanteUsuarioId: ANA });
+    const { detalle, lista, pendiente } = await vistas(creado.id);
+    expect(detalle).toMatchObject({ esperaRespuesta: false, escritaDesdeElSistema: false });
+    expect(lista).toMatchObject({ esperaRespuesta: false, escritaDesdeElSistema: false });
+    expect(pendiente.esperaRespuesta).toBe(false);
+  });
+
+  it('la consulta de un colaborador espera respuesta y es «escrita desde el sistema»', async () => {
+    const respuesta = await ctx.app.inject({
+      method: 'POST', url: `${BASE}/consultas`, headers: { cookie: ana }, payload: { texto: '¿Me pasás el listado?' },
+    });
+    expect(respuesta.statusCode).toBe(201);
+    const creado = JSON.parse(respuesta.body).pedido as Banderas & { id: string };
+    expect(creado).toMatchObject({ esperaRespuesta: true, escritaDesdeElSistema: true });
+
+    const { detalle, lista, pendiente } = await vistas(creado.id);
+    expect(detalle).toMatchObject({ esperaRespuesta: true, escritaDesdeElSistema: true });
+    expect(lista).toMatchObject({ esperaRespuesta: true, escritaDesdeElSistema: true });
+    expect(pendiente.esperaRespuesta).toBe(true);
+
+    // Lo que ve el propio colaborador dice lo mismo.
+    const propio = await ctx.app.inject({ method: 'GET', url: `${BASE}/pedidos-equipo/${creado.id}`, headers: { cookie: ana } });
+    expect(JSON.parse(propio.body).pedido).toMatchObject({ esperaRespuesta: true, escritaDesdeElSistema: true });
+  });
+});

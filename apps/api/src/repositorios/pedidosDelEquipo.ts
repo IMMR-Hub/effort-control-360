@@ -49,21 +49,23 @@ function textoADia(texto: string | null): Date | null {
   return texto ? new Date(`${texto}T00:00:00.000Z`) : null;
 }
 
-/** Autor y registrador del último mensaje no interno (por `creadoEn`), si lo hay. */
+/** Autor y registrador del último mensaje vigente (ver `CON_ULTIMO_MENSAJE_PUBLICO`), si lo hay. */
 interface UltimoMensajePublico {
   readonly autorUsuarioId: string;
   readonly registradoPorUsuarioId: string;
 }
 
 /**
- * Trae solo el último mensaje no interno: las notas internas ni prenden ni apagan «espera respuesta».
- * Criterio de desempate único (el mismo en `buscar` y en el doble de pruebas): el más reciente por
- * `creadoEn` y, si coinciden, el de mayor `id`.
+ * Trae solo el último mensaje vigente: ni las notas internas ni los mensajes reemplazados por
+ * una corrección (`corregidoPorId` no nulo) prenden o apagan «espera respuesta». «Último» es
+ * en el orden en que se muestra el hilo: el de `ocurridoEn` más reciente; si empatan, el de
+ * `creadoEn` más reciente; si también, el de mayor `id`. Es el mismo criterio en `buscar` y en
+ * el doble de pruebas.
  */
 const CON_ULTIMO_MENSAJE_PUBLICO = {
   mensajes: {
-    where: { notaInterna: false },
-    orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+    where: { notaInterna: false, corregidoPorId: null },
+    orderBy: [{ ocurridoEn: 'desc' }, { creadoEn: 'desc' }, { id: 'desc' }],
     take: 1,
     select: { autorUsuarioId: true, registradoPorUsuarioId: true },
   },
@@ -97,6 +99,16 @@ function aPedido(fila: FilaDePedido, ultimo: UltimoMensajePublico | undefined): 
     creadoEn: fila.creadoEn,
     actualizadoEn: fila.actualizadoEn,
   };
+}
+
+/** `true` si `a` va después de `b` en el hilo: por `ocurridoEn`, después `creadoEn`, después `id`. */
+function vaDespues(
+  a: { ocurridoEn: Date; creadoEn: Date; id: string },
+  b: { ocurridoEn: Date; creadoEn: Date; id: string },
+): boolean {
+  if (a.ocurridoEn.getTime() !== b.ocurridoEn.getTime()) return a.ocurridoEn > b.ocurridoEn;
+  if (a.creadoEn.getTime() !== b.creadoEn.getTime()) return a.creadoEn > b.creadoEn;
+  return a.id > b.id;
 }
 
 function datosDeMensaje(pedidoId: string, datos: DatosDeMensaje) {
@@ -175,18 +187,13 @@ export class PedidosDelEquipoPrisma implements RepositorioDePedidosDelEquipo {
     });
     if (!fila) return null;
     const { mensajes, ...pedido } = fila;
-    // Se calcula de la lista ya traída (sin las notas internas si hay alcance propio);
-    // el orden de la lista es por `ocurridoEn`, así que el último se elige por `creadoEn` y, en empate, por `id` mayor
-    // (mismo criterio que el include de las demás consultas).
+    // Se calcula de la lista ya traída, con el mismo criterio que el include de las demás
+    // consultas: sin notas internas ni mensajes reemplazados, y el último por `ocurridoEn`,
+    // después `creadoEn`, después `id` (el orden en que se muestra el hilo).
     const ultimo = mensajes
-      .filter((m) => !m.notaInterna)
+      .filter((m) => !m.notaInterna && m.corregidoPorId === null)
       .reduce<(typeof mensajes)[number] | undefined>(
-        (masNuevo, m) =>
-          !masNuevo ||
-          m.creadoEn > masNuevo.creadoEn ||
-          (m.creadoEn.getTime() === masNuevo.creadoEn.getTime() && m.id > masNuevo.id)
-            ? m
-            : masNuevo,
+        (masNuevo, m) => (!masNuevo || vaDespues(m, masNuevo) ? m : masNuevo),
         undefined,
       );
     return { pedido: aPedido(pedido, ultimo), mensajes };

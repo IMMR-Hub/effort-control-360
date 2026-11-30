@@ -1011,9 +1011,11 @@ export interface PedidoAlmacenado {
   /** Quien cargó el pedido en el sistema (puede no ser el solicitante). */
   readonly creadoPorUsuarioId: string;
   /**
-   * `true` si el mensaje NO interno más reciente (por `creadoEn`) lo escribió el propio
-   * solicitante y lo registró él mismo: dirección todavía no respondió. Las notas internas
-   * no cuentan.
+   * Dato crudo: `true` si el último mensaje vigente del hilo —sin notas internas ni mensajes
+   * reemplazados por una corrección; «último» por `ocurridoEn`, después `creadoEn`, después
+   * `id`— tiene como autor al solicitante y lo registró él mismo. No mira el rol del
+   * solicitante: la ruta lo apaga si el solicitante es de dirección (un pedido que dirección
+   * se carga a sí misma no espera respuesta de nadie).
    */
   readonly esperaRespuesta: boolean;
   readonly creadoEn: Date;

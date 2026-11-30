@@ -505,7 +505,8 @@ export function DetalleDePedido({
         />
       )}
 
-      {pedido.creadoPorUsuarioId === pedido.solicitanteUsuarioId && (
+      {/* La bandera la calcula el servidor (solicitante que la cargó él mismo y no es de dirección). */}
+      {pedido.escritaDesdeElSistema && (
         <p className="border-b border-borde px-5 py-2 text-xs text-tinta-tenue">
           Escrita por {pedido.solicitanteNombre} desde el sistema
         </p>

@@ -237,9 +237,35 @@ function nombreDe(usuarios: MapaDeUsuarios, id: string): string {
 
 type MapaDeClientes = ReadonlyMap<string, string>;
 
+/**
+ * El solicitante es una persona conocida que NO es de dirección. Un pedido que dirección se
+ * carga a su propio nombre no es una consulta de un colaborador: no espera respuesta de nadie
+ * ni se presenta como «escrita desde el sistema».
+ */
+function solicitanteEsColaborador(usuarios: MapaDeUsuarios, pedido: PedidoAlmacenado): boolean {
+  const solicitante = usuarios.get(pedido.solicitanteUsuarioId);
+  return solicitante !== undefined && solicitante.rol !== 'direccion';
+}
+
+/**
+ * Las dos banderas que la web muestra tal cual, sin deducirlas:
+ *  - `esperaRespuesta`: el dato crudo del repositorio (la última palabra del hilo la tiene el
+ *    solicitante) y, además, el solicitante no es de dirección.
+ *  - `escritaDesdeElSistema`: el solicitante la cargó él mismo (`creadoPorUsuarioId ===
+ *    solicitanteUsuarioId`) y no es de dirección: una consulta de «Mis consultas».
+ */
+function banderasDelPedido(pedido: PedidoAlmacenado, usuarios: MapaDeUsuarios) {
+  const colaborador = solicitanteEsColaborador(usuarios, pedido);
+  return {
+    esperaRespuesta: pedido.esperaRespuesta && colaborador,
+    escritaDesdeElSistema: pedido.creadoPorUsuarioId === pedido.solicitanteUsuarioId && colaborador,
+  };
+}
+
 function pedidoASalida(pedido: PedidoAlmacenado, usuarios: MapaDeUsuarios, clientes: MapaDeClientes) {
   return {
     ...pedido,
+    ...banderasDelPedido(pedido, usuarios),
     derivadoASoporteEn: pedido.derivadoASoporteEn?.toISOString() ?? null,
     creadoEn: pedido.creadoEn.toISOString(),
     actualizadoEn: pedido.actualizadoEn.toISOString(),
@@ -269,7 +295,10 @@ interface ItemDeBandeja extends ItemPendiente {
   readonly solicitanteUsuarioId: string | null;
   /** Solo en EQUIPO: ya se derivó a soporte (false en CLIENTE). */
   readonly derivadoASoporte: boolean;
-  /** Solo en EQUIPO: la última palabra la tuvo quien preguntó (false en CLIENTE). */
+  /**
+   * Solo en EQUIPO: la última palabra la tuvo quien preguntó y no es de dirección (false en
+   * CLIENTE). Mismo cálculo que `pedidoASalida`.
+   */
   readonly esperaRespuesta: boolean;
 }
 
@@ -672,7 +701,7 @@ export async function registrarRutasDeSeguimiento(
         periodo: null,
         solicitanteUsuarioId: p.solicitanteUsuarioId,
         derivadoASoporte: p.derivadoASoporte,
-        esperaRespuesta: p.esperaRespuesta,
+        esperaRespuesta: banderasDelPedido(p, usuarios).esperaRespuesta,
       })),
       ...solicitudes.map((sol): ItemDeBandeja => ({
         tipo: 'CLIENTE',

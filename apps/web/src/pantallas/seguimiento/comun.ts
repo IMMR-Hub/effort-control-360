@@ -25,6 +25,12 @@ import { coincideConColaborador, type FiltroDeColaborador } from '../../ui/Filtr
  */
 export const ROLES_QUE_ABREN = new Set(['direccion']);
 
+/**
+ * Los roles que la matriz deja mandar SU consulta a dirección y responder en ella
+ * («Mis consultas», `consulta: crear` en `rbac.ts`): los cinco que no son dirección.
+ */
+export const ROLES_QUE_CONSULTAN = new Set(['responsable', 'coordinador', 'auxiliar', 'revisor_balance', 'solo_lectura']);
+
 export type Tono = 'completo' | 'critico' | 'parcial' | 'pendiente' | 'proceso';
 
 export const ETIQUETA_ESTADO: Record<SolicitudDocumentacion['estado'], { texto: string; tono: Tono }> = {
