@@ -179,6 +179,32 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     fila del «?» corre cada pantalla ~48 px hacia abajo, sin trampa de foco en el panel, mensajes de carga sin
     `role=status`, test del reintento de carga, puntaje de búsqueda favorece secciones largas, ¿«Clientes activos»
     debería seguir el filtro del Panel? (decisión de producto).
+  - [ ] **«Mis consultas» (parte B del chat interno, 2026-11-30, `d6551cd`; Daniel: «directamente si tienen una
+    consulta pueden hacerla en sus palabras y nos llega a nosotros. Nada de intermediarios»).** Cualquier persona que no
+    es dirección escribe su consulta con sus palabras —botón «Nueva consulta» en Seguimiento → Equipo, o «Escribinos»
+    en la Ayuda cuando no encuentra respuesta— y les llega a la vez a todas las personas de dirección activas (prioridad
+    media), en Pendientes y en la tarjeta del Panel. Conversación de ida y vuelta: el colaborador contesta mientras está
+    abierta o en curso; cerrada, se lee y dice «mandá una consulta nueva». Dirección ve «Sin responder» cuando lo último
+    del hilo (orden del hilo, sin notas internas ni mensajes reemplazados) lo escribió el propio colaborador, y «Escrita
+    por X desde el sistema»; nunca en pedidos que dirección carga a su propio nombre. **Regla 12: tercera excepción
+    `consulta: crear`** para los cinco roles que no son dirección (solicitante y autor siempre de la sesión; `rbac.test`
+    la fija; `CLAUDE.md` actualizado). Sin migración: reutiliza `PedidoDelEquipo`. Ningún correo (REGLA 0-bis). El
+    borrador de «Escribinos» no se pierde al cambiar la búsqueda, abrir un resultado o cerrar el «?». Manual 28 págs.
+    Spec `docs/superpowers/specs/2026-11-30-mis-consultas-design.md` (primera versión con tipos y «Atiende soporte»
+    descartada por Daniel por complicada), plan `docs/superpowers/plans/2026-11-30-mis-consultas.md`; 4 tareas con
+    revisión cada una (la de permisos con opus), revisión final opus (2 importantes: borrador perdido en la Ayuda y
+    pedidos de dirección a sí misma marcados «Sin responder») y ola de correcciones re-revisada limpia. API 107/107
+    (incluida integración contra la base), web 371/373 en la corrida completa (2 timeouts de 5 s por carga, solos
+    65/65), `tsc` limpio, build OK, nadie conectado al publicar; despliegue confirmado. **Verificado en pantalla con la
+    sesión de Daniel (dirección):** Equipo muestra «Nuevo pedido» y no «Nueva consulta»; el pedido de prueba cargado
+    a su propio nombre no dice «Sin responder»; la Ayuda sin resultados dice «Probá con otras palabras.» sin
+    «Escribinos»; buscar «mandar una consulta» trae Equipo, Quién ve qué y la pregunta frecuente nueva.
+    **Falta (por eso `[ ]`):** verlo del lado de un colaborador — mandar una consulta de prueba desde una cuenta que
+    no sea de dirección, ver que llega con «Sin responder», responderla y ver la respuesta (Claude no entra con cuentas
+    del equipo). **Menores aparcados:** el texto de Equipo todavía dice «por correo, WhatsApp o llamada»; «Sin
+    responder» es rojo como «Vencido»; sin límite de frecuencia en las rutas de consulta; «Cerrar» del formulario de la
+    Ayuda esconde el borrador sin botón para volver desde el índice; foco y `aria-expanded` del formulario; las banderas
+    miran el rol actual del solicitante.
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
     **Ojo (aparte, sin tocar):** los trabajos automáticos (sincronización, evaluación de alertas, presentaciones
