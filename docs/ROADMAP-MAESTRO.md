@@ -201,8 +201,10 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     «Escribinos»; buscar «mandar una consulta» trae Equipo, Quién ve qué y la pregunta frecuente nueva.
     **Falta (por eso `[ ]`):** verlo del lado de un colaborador — mandar una consulta de prueba desde una cuenta que
     no sea de dirección, ver que llega con «Sin responder», responderla y ver la respuesta (Claude no entra con cuentas
-    del equipo). **Menores aparcados:** el texto de Equipo todavía dice «por correo, WhatsApp o llamada»; «Sin
-    responder» es rojo como «Vencido»; sin límite de frecuencia en las rutas de consulta; «Cerrar» del formulario de la
+    del equipo). **Corregido el 2026-12-01 (pedido de Daniel):** el texto de
+    Seguimiento → Equipo y la introducción de Seguimiento del manual decían solo «por correo, WhatsApp o llamada»;
+    ahora nombran también las consultas que el colaborador manda con «Nueva consulta» (manual y Ayuda regenerados).
+    **Menores aparcados:** «Sin responder» es rojo como «Vencido»; sin límite de frecuencia en las rutas de consulta; «Cerrar» del formulario de la
     Ayuda esconde el borrador sin botón para volver desde el índice; foco y `aria-expanded` del formulario; las banderas
     miran el rol actual del solicitante.
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la

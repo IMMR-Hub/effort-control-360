@@ -562,8 +562,9 @@ def _armar_manual():
         "Empezá el día por acá: si «Vencimientos vencidos» o «Alertas críticas» no están en cero, ahí está lo urgente.")
 
     seccion_pantalla(h, "Seguimiento", "p02-seguimiento.png",
-        "El centro de todo lo que está pendiente: los pedidos que los colaboradores le hacen a dirección (por correo, "
-        "WhatsApp o llamada) y los pedidos de documentación a los clientes. Tiene tres pestañas: "
+        "El centro de todo lo que está pendiente: lo que los colaboradores le piden a dirección (las consultas que "
+        "mandan ellos mismos con «Nueva consulta» y los pedidos que llegan por correo, WhatsApp o llamada) y los pedidos "
+        "de documentación a los clientes. Tiene tres pestañas: "
         "<b>«Pendientes»</b>, <b>«Clientes»</b> y <b>«Equipo»</b>. La imagen de arriba es «Pendientes», que es la que "
         "se abre primero.",
         [

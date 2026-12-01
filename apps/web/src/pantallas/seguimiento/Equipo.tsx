@@ -117,8 +117,9 @@ export default function Equipo({ pedidoInicial }: { readonly pedidoInicial?: str
       <div>
         <h1 className="text-lg font-semibold">Pedidos del equipo</h1>
         <p className="mt-1 max-w-2xl text-sm text-tinta-suave">
-          Lo que cada colaborador le pide a dirección por correo, WhatsApp o llamada, con la conversación
-          completa. Nada se borra: un pedido cancelado queda en «Cerrados».
+          Lo que cada colaborador le pide a dirección: las consultas que manda él mismo con «Nueva consulta» y
+          los pedidos que llegan por correo, WhatsApp o llamada, con la conversación completa. Nada se borra: un
+          pedido cancelado queda en «Cerrados».
         </p>
       </div>
 
