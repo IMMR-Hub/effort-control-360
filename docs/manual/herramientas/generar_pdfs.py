@@ -493,8 +493,8 @@ def _armar_manual():
          "usuarios, reglas. Es el único rol que hace cambios."],
         ["<b>Responsable</b> (Analía, Ara, Ari, Sandra, Bea, Pedro)", "Solo los clientes de su cartera.",
          "Solo tres cosas: cargar <b>sus propias horas</b>, apretar <b>«Actualizar ahora»</b> (en Faltantes), que "
-         "trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección. Todo lo demás "
-         "es de lectura. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
+         "trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección (entre ellas, "
+         "<b>«Pedir No aplica»</b> en Vencimientos). Todo lo demás es de lectura. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
          "notas internas de dirección. Puede contestar en sus consultas mientras están abiertas o en curso."],
     ], [4.4, 4.4, 8.6]))
     h.append(Spacer(1, 6))
@@ -710,7 +710,10 @@ def _armar_manual():
         ],
         ["Filtrá por «Nivel de alerta» para ver solo lo vencido o lo próximo.",
          "Dirección: «Presentar», «Prórroga» y «No aplica» (qué hace cada una está en la sección 5), «Generar del "
-         "calendario» y «Nuevo vencimiento»."],
+         "calendario» y «Nuevo vencimiento».",
+         "El resto del equipo: «Pedir No aplica» cuando a un cliente le aparece algo que no le corresponde. Se "
+         "escribe el motivo y le llega a dirección como consulta; hasta que lo aprueben sigue en el radar, con una nota "
+         "que dice que lo pediste vos."],
         "Si en «Presentados» dice «hasta N días», la prueba es un aviso impreso de Marangatú: el atraso real puede ser menor.")
 
     seccion_pantalla(h, "Faltantes", "p06-faltantes.png",
@@ -856,7 +859,7 @@ def _armar_manual():
     ], [3.6, 8.2, 5.6]))
     h.append(P("A los clientes inactivos no se les levantan alertas, y las que tenían dejan de mostrarse.", "chico"))
 
-    h.append(P("Las tres acciones sobre un vencimiento (solo dirección)", "h2"))
+    h.append(P("Las acciones sobre un vencimiento", "h2"))
     h.append(tabla([
         ["Acción", "Cuándo se usa", "Qué hace"],
         ["<b>Presentar</b>", "Se presentó y el sistema no lo detectó solo.", "Pide la fecha de presentación y lo pasa a "
@@ -866,6 +869,10 @@ def _armar_manual():
         ["<b>No aplica</b>", "A ese cliente no le corresponde (por ejemplo, un anticipo de IRE cuando el IRE no dejó "
          "impuesto).", "Pide el motivo, lo saca de Vencimientos y de las alertas, y deja registrado quién y cuándo. Si "
          "ya se presentó, se usa «Presentar», no esto."],
+        ["<b>Pedir No aplica</b>", "Lo mismo, cuando quien lo ve no es de dirección.", "Pide el motivo y se lo "
+         "manda a dirección como consulta (Seguimiento → Pendientes). Dirección abre el pedido y aprieta "
+         "<b>«Aprobar No aplica»</b>: queda «No aplica» con tu motivo, y la respuesta la ves en Seguimiento → Equipo. "
+         "Si no corresponde aprobarlo, dirección te contesta en el hilo y cancela el pedido."],
     ], [2.8, 6, 8.6]))
     h.append(PageBreak())
 
@@ -926,7 +933,7 @@ def _armar_manual():
         ("IRP", "Impuesto a la Renta Personal."),
         ("IVA", "Impuesto al Valor Agregado. El IVA General se declara todos los meses (formulario 120)."),
         ("Marangatú", "El sistema de la DNIT donde se presentan las declaraciones."),
-        ("No aplica", "Acción para un vencimiento que a ese cliente no le corresponde. Requiere motivo y queda registrado."),
+        ("No aplica", "Acción para un vencimiento que a ese cliente no le corresponde. Requiere motivo y queda registrado. La marca dirección; el resto del equipo la pide con «Pedir No aplica»."),
         ("OneDrive", "Donde EFFORT guarda los archivos de cada cliente (carpeta CLIENTES). El sistema solo lee de ahí."),
         ("Período", "El mes al que corresponde algo, en formato AAAA-MM (por ejemplo, 2026-10)."),
         ("Presentado con atraso", "Se presentó después del vencimiento. El sistema cuenta los días; no calcula multas."),
@@ -949,7 +956,7 @@ def _armar_manual():
     faq = [
         ("Subí un archivo a OneDrive y no aparece.", "Se sincroniza cada 15 minutos. Si lo necesitás ya, en Faltantes apretá «Actualizar ahora», o pedile a dirección «Sincronizar este cliente» en Documentos. Si pesa más de 25 MB, no se copia."),
         ("Un vencimiento figura vencido pero ya se presentó.", "Falta la declaración en la carpeta del cliente en OneDrive. Subila (el PDF de la DNIT) y apretá «Actualizar ahora»: el sistema lo marca como presentado solo. Si no hay PDF, dirección puede usar «Presentar»."),
-        ("A un cliente le aparece algo que no le corresponde.", "Avisale a dirección: puede marcarlo «No aplica» con el motivo."),
+        ("A un cliente le aparece algo que no le corresponde.", "En Vencimientos, en esa fila, tocá «Pedir No aplica» y escribí por qué. Le llega a dirección, que lo aprueba con un clic; la respuesta la ves en Seguimiento → Equipo."),
         ("No veo un cliente que llevo.", "No está en tu cartera o está inactivo. Avisale a dirección."),
         ("¿Puedo romper algo?", "No. Los responsables solo leen (salvo sus horas, «Actualizar ahora» y las consultas que le mandan a dirección), y el sistema nunca borra ni cambia nada en el OneDrive de EFFORT."),
         ("¿El sistema le manda correos a los clientes?", "Por ahora no: los avisos automáticos están apagados."),

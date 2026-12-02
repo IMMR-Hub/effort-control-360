@@ -1070,3 +1070,47 @@ describe('«Mis consultas» (2026-11-30)', () => {
     expect(screen.queryByText(/Listo: les llegó/)).not.toBeInTheDocument();
   });
 });
+
+// «Pedir No aplica» (2026-12-02): el pedido nombra el vencimiento; dirección lo aprueba con un clic.
+describe('pedido de «No aplica»', () => {
+  const PEDIDO_NO_APLICA = unPedido({
+    asunto: 'Pedido de «No aplica»: Anticipo IRE 4',
+    vencimientoId: 'venc-1',
+    creadoPorUsuarioId: 'u-ana',
+    escritaDesdeElSistema: true,
+  });
+
+  it('dirección lo aprueba con un clic y la pantalla se actualiza', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [PEDIDO_NO_APLICA] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: PEDIDO_NO_APLICA, mensajes: [unMensaje({ texto: 'No tuvo impuesto el año pasado.' })] }),
+    );
+    mock.mockDeRuta('POST /api/v1/seguimiento/pedidos-equipo/p1/aprobar-no-aplica', () =>
+      respuestaJson({ pedido: { ...PEDIDO_NO_APLICA, estado: 'RESUELTO' } }),
+    );
+    await montar({ pestana: 'equipo' });
+
+    await usuario.click(await screen.findByRole('button', { name: 'Pedido de «No aplica»: Anticipo IRE 4' }));
+    const antes = mock.llamadasA('GET /api/v1/seguimiento/pedidos-equipo/p1').length;
+    await usuario.click(await screen.findByRole('button', { name: 'Aprobar No aplica' }));
+
+    await waitFor(() =>
+      expect(mock.llamadasA('POST /api/v1/seguimiento/pedidos-equipo/p1/aprobar-no-aplica')).toHaveLength(1),
+    );
+    await waitFor(() =>
+      expect(mock.llamadasA('GET /api/v1/seguimiento/pedidos-equipo/p1').length).toBeGreaterThan(antes),
+    );
+  });
+
+  it('una consulta común no tiene «Aprobar No aplica»', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo', () => respuestaJson({ pedidos: [unPedido()] }));
+    mock.mockDeRuta('GET /api/v1/seguimiento/pedidos-equipo/p1', () =>
+      respuestaJson({ pedido: unPedido(), mensajes: [unMensaje()] }),
+    );
+    await montar({ pestana: 'equipo' });
+
+    await usuario.click(await screen.findByRole('button', { name: 'No me aparece el cliente nuevo' }));
+    await screen.findByRole('list', { name: 'Conversación del pedido' });
+    expect(screen.queryByRole('button', { name: 'Aprobar No aplica' })).not.toBeInTheDocument();
+  });
+});

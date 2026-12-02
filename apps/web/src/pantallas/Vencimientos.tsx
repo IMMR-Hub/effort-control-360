@@ -126,6 +126,9 @@ export default function Vencimientos({
 } = {}) {
   const { sesion } = useSesion();
   const puedeEditar = ROLES_QUE_EDITAN.has(sesion?.rol ?? '');
+  /** «Pedir No aplica» (2026-12-02): quien no es dirección lo pide; no lo marca. */
+  const puedePedir = Boolean(sesion) && !puedeEditar;
+  const conAcciones = puedeEditar || puedePedir;
 
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -337,6 +340,8 @@ export default function Vencimientos({
   const [prorrogando, setProrrogando] = useState<VencimientoProrrogable | null>(null);
   /** «No aplica»: la obligación no le corresponde a ese cliente (un anticipo de IRE sin impuesto que anticipar). */
   const [descartando, setDescartando] = useState<Vencimiento | null>(null);
+  /** «Pedir No aplica»: el colaborador se lo pide a dirección. */
+  const [pidiendo, setPidiendo] = useState<Vencimiento | null>(null);
 
   if (cargando) {
     return (
@@ -467,7 +472,7 @@ export default function Vencimientos({
               <Th numerica>Días</Th>
               <Th>Alerta</Th>
               <Th>Riesgo</Th>
-              {puedeEditar && <Th>Acciones</Th>}
+              {conAcciones && <Th>Acciones</Th>}
             </tr>
           </thead>
           <tbody>
@@ -475,7 +480,14 @@ export default function Vencimientos({
               <tr key={v.id}>
                 <Td className="font-medium">{nombreDeCliente(v.clienteId)}</Td>
                 <Td className="text-tinta-suave">{etiquetaDeTipoDeVencimiento(v.tipoDocumento)}</Td>
-                <Td>{v.descripcion}</Td>
+                <Td>
+                  {v.descripcion}
+                  {v.pedidoDeNoAplica && (
+                    <span className="mt-0.5 block text-[11px] font-normal text-parcial">
+                      «No aplica» pedido por {v.pedidoDeNoAplica.solicitanteNombre}
+                    </span>
+                  )}
+                </Td>
                 <Td className="text-tinta-suave">{v.entidad}</Td>
                 <Td className="cifra text-tinta-suave">
                   {v.fechaVencimiento}
@@ -527,11 +539,25 @@ export default function Vencimientos({
                     </Boton>
                   </Td>
                 )}
+                {puedePedir && (
+                  <Td>
+                    {!v.pedidoDeNoAplica && (
+                      <Boton
+                        variante="fantasma"
+                        icono={Ban}
+                        aria-label={`Pedir No aplica: ${v.descripcion}`}
+                        onClick={() => setPidiendo(v)}
+                      >
+                        Pedir No aplica
+                      </Boton>
+                    )}
+                  </Td>
+                )}
               </tr>
             ))}
             {filas.length === 0 && (
               <tr>
-                <td colSpan={puedeEditar ? 9 : 8} className="px-4 py-8 text-center text-sm text-tinta-tenue">
+                <td colSpan={conAcciones ? 9 : 8} className="px-4 py-8 text-center text-sm text-tinta-tenue">
                   No hay obligaciones pendientes en el radar.
                 </td>
               </tr>
@@ -562,6 +588,16 @@ export default function Vencimientos({
           vencimiento={descartando}
           cliente={nombreDeCliente(descartando.clienteId)}
           alCerrar={() => setDescartando(null)}
+          alAplicar={recargar}
+        />
+      )}
+
+      {pidiendo && puedePedir && (
+        <DialogoDeNoAplica
+          vencimiento={pidiendo}
+          cliente={nombreDeCliente(pidiendo.clienteId)}
+          modo="pedir"
+          alCerrar={() => setPidiendo(null)}
           alAplicar={recargar}
         />
       )}

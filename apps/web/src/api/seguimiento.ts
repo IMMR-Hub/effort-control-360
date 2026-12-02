@@ -26,6 +26,11 @@ export interface PedidoDelEquipo {
   readonly clienteId: string | null;
   /** Lo resuelve el servidor (incluye clientes inactivos); null si no hay cliente. */
   readonly clienteNombre: string | null;
+  /**
+   * «Pedir No aplica» (2026-12-02): el vencimiento que el colaborador pide marcar.
+   * Null (o ausente) en cualquier otro pedido.
+   */
+  readonly vencimientoId?: string | null;
   readonly asunto: string;
   readonly prioridad: Prioridad;
   readonly estado: EstadoDePedido;
@@ -178,6 +183,14 @@ export type AccionDePedido =
   | { readonly accion: 'derivar'; readonly destinatarioUsuarioIds: readonly string[] }
   | { readonly accion: 'derivar_a_soporte' }
   | { readonly accion: 'corregir'; readonly asunto?: string; readonly clienteId?: string | null };
+
+/**
+ * Dirección aprueba un pedido de «No aplica»: la obligación queda «No aplica» con el
+ * motivo del colaborador, el hilo recibe la respuesta y el pedido queda resuelto.
+ */
+export function aprobarNoAplica(id: string): Promise<{ pedido: PedidoDelEquipo }> {
+  return peticion('POST', `/api/v1/seguimiento/pedidos-equipo/${encodeURIComponent(id)}/aprobar-no-aplica`);
+}
 
 export function cambiarPedido(id: string, accion: AccionDePedido): Promise<{ pedido: PedidoDelEquipo }> {
   return peticion('PATCH', `/api/v1/seguimiento/pedidos-equipo/${id}`, accion);

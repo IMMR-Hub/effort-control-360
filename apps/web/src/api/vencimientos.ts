@@ -35,6 +35,11 @@ export interface Vencimiento {
   readonly motivoProrroga: string | null;
   readonly diasRestantes: number;
   readonly nivelAlerta: NivelAlerta;
+  /**
+   * «Pedir No aplica» (2026-12-02): un colaborador pidió marcarla «No aplica» y
+   * dirección todavía no lo resolvió. Opcional: solo lo trae el radar.
+   */
+  readonly pedidoDeNoAplica?: { readonly pedidoId: string; readonly solicitanteNombre: string } | null;
 }
 
 export type ResumenPorNivel = Record<NivelAlerta, number>;
@@ -130,6 +135,14 @@ export function marcarPresentado(
  * Marca que la obligación no le corresponde a ese cliente en ese período. El
  * motivo es obligatorio: queda en los eventos del cliente.
  */
+/**
+ * El colaborador PIDE «No aplica» con su motivo: le llega a dirección como
+ * consulta. La obligación sigue en el radar hasta que dirección lo apruebe.
+ */
+export function pedirNoAplica(id: string, motivo: string): Promise<{ pedido: { id: string } }> {
+  return peticion('POST', `/api/v1/vencimientos/${encodeURIComponent(id)}/pedir-no-aplica`, { motivo });
+}
+
 export function marcarNoAplica(id: string, motivo: string): Promise<{ vencimiento: Vencimiento }> {
   return peticion('POST', `/api/v1/vencimientos/${id}/no-aplica`, { motivo });
 }

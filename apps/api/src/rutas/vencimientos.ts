@@ -30,6 +30,7 @@ import { ErrorDeAplicacion, type Dependencias } from '../servidor.js';
 import { filtroDeClientes } from '../seguridad/rbac.js';
 import type { VencimientoAlmacenado } from '../puertos-dominio.js';
 import { generarVencimientosDelPeriodo } from '../servicios/generadorDeVencimientos.js';
+import { pedidosDeNoAplicaAbiertos } from './seguimiento.js';
 import { autorizar, paramsCliente, paramsId, soloDeClientesActivos } from './comun.js';
 
 const crearVencimientoSchema = z
@@ -157,7 +158,11 @@ export async function registrarRutasDeVencimientos(
     const ahora = deps.ahora();
 
     const filtro = filtroDeClientes(sujeto);
-    const [todas, clientes] = await Promise.all([deps.vencimientos.listar(filtro), deps.clientes.listar(filtro)]);
+    const [todas, clientes, pedidosDeNoAplica] = await Promise.all([
+      deps.vencimientos.listar(filtro),
+      deps.clientes.listar(filtro),
+      pedidosDeNoAplicaAbiertos(deps),
+    ]);
     const filas = soloDeClientesActivos(todas, clientes);
     const conAlertas = filas.map((fila) => conAlerta(fila, ahora));
 
@@ -171,7 +176,11 @@ export async function registrarRutasDeVencimientos(
     return {
       hoy: hoyEnParaguay(ahora),
       resumen,
-      vencimientos: conAlertas.map(aSalida),
+      vencimientos: conAlertas.map((item) => ({
+        ...aSalida(item),
+        // «Pedir No aplica» (2026-12-02): quién lo pidió, mientras dirección no lo resuelve.
+        pedidoDeNoAplica: pedidosDeNoAplica.get(item.vencimiento.id) ?? null,
+      })),
     };
   });
 

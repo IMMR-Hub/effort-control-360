@@ -255,6 +255,51 @@ describe('radar de vencimientos', () => {
     expect(screen.queryByRole('button', { name: /^No aplica/ })).not.toBeInTheDocument();
   });
 
+  /*
+   * «Pedir No aplica» (2026-12-02, Daniel): el colaborador no lo marca, lo pide con
+   * motivo; le llega a dirección como consulta y la fila sigue en el radar.
+   */
+  describe('pedir «No aplica» (colaborador)', () => {
+    it('pide el motivo, manda el pedido y la fila queda con «No aplica pedido»', async () => {
+      await montar('auxiliar');
+      mock.mockDeRuta('POST /api/v1/vencimientos/venc-1/pedir-no-aplica', () =>
+        respuestaJson({ pedido: { id: 'ped-1' } }, { status: 201 }),
+      );
+
+      await usuario.click(screen.getByRole('button', { name: 'Pedir No aplica: Presentación anual ante Abogacía' }));
+      const dialogo = await screen.findByRole('dialog', { name: /Pedir «No aplica»/ });
+      expect(within(dialogo).getByText(/sigue en Vencimientos y en las alertas/)).toBeVisible();
+
+      await usuario.type(within(dialogo).getByLabelText('Por qué no corresponde'), 'No tuvo impuesto el año pasado');
+      mock.mockDeRuta('GET /api/v1/vencimientos', () =>
+        respuestaJson({
+          hoy: { anio: 2026, mes: 4, dia: 26 },
+          resumen: RESUMEN,
+          vencimientos: [{ ...VENCIMIENTO_ABOGACIA, pedidoDeNoAplica: { pedidoId: 'ped-1', solicitanteNombre: 'Aracely Gaona' } }],
+        }),
+      );
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Mandar el pedido' }));
+
+      await waitFor(() => expect(mock.llamadasA('POST /api/v1/vencimientos/venc-1/pedir-no-aplica')).toHaveLength(1));
+      const [, opciones] = mock.llamadasA('POST /api/v1/vencimientos/venc-1/pedir-no-aplica')[0]!;
+      expect(JSON.parse(String(opciones!.body))).toEqual({ motivo: 'No tuvo impuesto el año pasado' });
+      expect(await screen.findByText('«No aplica» pedido por Aracely Gaona')).toBeVisible();
+      expect(screen.getByText('Presentación anual ante Abogacía')).toBeVisible();
+      expect(screen.queryByRole('button', { name: /^Pedir No aplica/ })).not.toBeInTheDocument();
+      expect(mock.llamadasA('POST /api/v1/vencimientos/venc-1/no-aplica')).toHaveLength(0);
+    });
+
+    it('dirección no ve «Pedir No aplica» (lo marca directo) pero sí que un colaborador lo pidió', async () => {
+      await montar('direccion', {
+        vencimientos: [{ ...VENCIMIENTO_ABOGACIA, pedidoDeNoAplica: { pedidoId: 'ped-1', solicitanteNombre: 'Aracely Gaona' } }],
+      });
+
+      expect(screen.queryByRole('button', { name: /^Pedir No aplica/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'No aplica: Presentación anual ante Abogacía' })).toBeVisible();
+      expect(screen.getByText('«No aplica» pedido por Aracely Gaona')).toBeVisible();
+    });
+  });
+
   it('cancelar el prompt de presentar (sin fecha) no llama al servidor', async () => {
     await montar();
     vi.spyOn(window, 'prompt').mockReturnValue(null);

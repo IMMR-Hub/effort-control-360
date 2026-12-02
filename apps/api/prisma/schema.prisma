@@ -628,6 +628,7 @@ model Vencimiento {
 
   cliente    Cliente               @relation(fields: [clienteId], references: [id])
   obligacion ObligacionTributaria? @relation(fields: [obligacionId], references: [id])
+  pedidos    PedidoDelEquipo[]
 
   @@unique([clienteId, obligacionId, periodo])
   @@index([fechaVencimiento, estado])
@@ -1276,6 +1277,9 @@ model PedidoDelEquipo {
   /// se guarda lo que se eligió al crear el pedido.
   destinatarioUsuarioIds String[] @map("destinatario_usuario_ids") @db.Uuid
   clienteId              String?  @map("cliente_id") @db.Uuid
+  /// «Pedir No aplica» (2026-12-02): el vencimiento que el colaborador pide marcar
+  /// como «No aplica». Nulo en cualquier otro pedido o consulta.
+  vencimientoId          String?  @map("vencimiento_id") @db.Uuid
 
   asunto    String       @db.VarChar(200)
   prioridad Prioridad    @default(MEDIA)
@@ -1298,10 +1302,12 @@ model PedidoDelEquipo {
   solicitante Usuario           @relation("PedidoSolicitante", fields: [solicitanteUsuarioId], references: [id])
   creadoPor   Usuario           @relation("PedidoCreadoPor", fields: [creadoPorUsuarioId], references: [id])
   cliente     Cliente?          @relation(fields: [clienteId], references: [id])
+  vencimiento Vencimiento?      @relation(fields: [vencimientoId], references: [id])
   mensajes    MensajeDePedido[]
 
   @@index([estado, prioridad])
   @@index([solicitanteUsuarioId])
+  @@index([vencimientoId])
   @@map("pedido_del_equipo")
 }
 

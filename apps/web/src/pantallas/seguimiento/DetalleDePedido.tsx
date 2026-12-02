@@ -16,6 +16,7 @@ import type { Cliente } from '../../api/clientes.js';
 import { ErrorDeApi } from '../../api/cliente.js';
 import {
   agregarMensaje,
+  aprobarNoAplica,
   cambiarPedido,
   corregirMensaje,
   obtenerPedido,
@@ -479,6 +480,13 @@ export function DetalleDePedido({
             {pedido.estado === 'ABIERTO' && (
               <Boton onClick={() => void cambiar(() => cambiarPedido(pedido.id, { accion: 'en_curso' }))}>
                 Marcar en curso
+              </Boton>
+            )}
+            {pedido.vencimientoId && (
+              // «Pedir No aplica» (2026-12-02): aprobarlo es un clic. Rechazarlo es
+              // contestar en el hilo y cancelar, como cualquier consulta.
+              <Boton variante="primario" onClick={() => void cambiar(() => aprobarNoAplica(pedido.id))}>
+                Aprobar No aplica
               </Boton>
             )}
           </>

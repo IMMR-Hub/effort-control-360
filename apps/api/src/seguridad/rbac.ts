@@ -123,7 +123,9 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
    *    («Mis consultas»). La ruta usa siempre el usuario de la sesión como
    *    solicitante y autor, nunca uno que llegue en la petición; los
    *    destinatarios son siempre dirección. Dirección no la tiene: carga
-   *    pedidos con `pedido_equipo`.
+   *    pedidos con `pedido_equipo`. «Pedir No aplica» (2026-12-02) es una
+   *    consulta de este tipo que nombra un vencimiento: pedirlo no cambia el
+   *    vencimiento; lo cambia dirección al aprobarlo (`vencimiento: editar`).
    *
    * Cambiar su propia contraseña y su segundo factor no pasa por esta matriz:
    * son rutas de la propia cuenta (`/api/v1/mi/...`) que solo tocan al usuario

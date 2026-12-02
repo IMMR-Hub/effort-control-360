@@ -18,7 +18,7 @@ import { useState, type FormEvent } from 'react';
 
 import { Boton, CampoTexto } from '../ui/Primitivos.jsx';
 import { ErrorDeApi } from '../api/cliente.js';
-import { marcarNoAplica } from '../api/vencimientos.js';
+import { marcarNoAplica, pedirNoAplica } from '../api/vencimientos.js';
 
 /** El mismo mínimo que exige el servidor (`noAplicaSchema`). */
 const LARGO_MINIMO_DEL_MOTIVO = 5;
@@ -26,11 +26,17 @@ const LARGO_MINIMO_DEL_MOTIVO = 5;
 export function DialogoDeNoAplica({
   vencimiento,
   cliente,
+  modo = 'marcar',
   alCerrar,
   alAplicar,
 }: {
   readonly vencimiento: { readonly id: string; readonly descripcion: string; readonly fechaVencimiento: string };
   readonly cliente: string;
+  /**
+   * `marcar`: dirección lo marca. `pedir` (2026-12-02): un colaborador se lo pide a
+   * dirección con el mismo motivo obligatorio; la obligación sigue en el radar.
+   */
+  readonly modo?: 'marcar' | 'pedir';
   readonly alCerrar: () => void;
   /** Se llama después de aplicar, para que la pantalla recargue sus datos. */
   readonly alAplicar: () => void | Promise<void>;
@@ -49,7 +55,8 @@ export function DialogoDeNoAplica({
     setGuardando(true);
     setError(null);
     try {
-      await marcarNoAplica(vencimiento.id, motivo.trim());
+      if (modo === 'pedir') await pedirNoAplica(vencimiento.id, motivo.trim());
+      else await marcarNoAplica(vencimiento.id, motivo.trim());
       await alAplicar();
       alCerrar();
     } catch (motivoDelError) {
@@ -65,18 +72,27 @@ export function DialogoDeNoAplica({
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={`No aplica: ${vencimiento.descripcion}`}
+        aria-label={modo === 'pedir' ? `Pedir «No aplica»: ${vencimiento.descripcion}` : `No aplica: ${vencimiento.descripcion}`}
         onSubmit={(e) => void enviar(e)}
         className="w-full max-w-lg rounded border border-borde-fuerte bg-superficie p-5 shadow-lg"
       >
-        <h2 className="text-base font-semibold">Este vencimiento no corresponde</h2>
+        <h2 className="text-base font-semibold">
+          {modo === 'pedir' ? 'Pedirle a dirección que no corresponda' : 'Este vencimiento no corresponde'}
+        </h2>
         <p className="mt-1 text-sm text-tinta-suave">
           {cliente} · {vencimiento.descripcion} · vence el {vencimiento.fechaVencimiento}.
         </p>
-        <p className="mt-3 rounded border border-parcial-borde bg-parcial-fondo px-3 py-2 text-sm text-parcial">
-          Va a dejar de aparecer en Vencimientos y en las alertas. Usalo solo si a este cliente no le
-          corresponde presentarlo ni pagarlo; si ya se presentó, usá «Presentar».
-        </p>
+        {modo === 'pedir' ? (
+          <p className="mt-3 rounded border border-borde bg-superficie-tenue px-3 py-2 text-sm text-tinta-suave">
+            Le llega a dirección como consulta, con tu motivo. Hasta que lo aprueben sigue en Vencimientos y en
+            las alertas. La respuesta la ves en Seguimiento → Equipo.
+          </p>
+        ) : (
+          <p className="mt-3 rounded border border-parcial-borde bg-parcial-fondo px-3 py-2 text-sm text-parcial">
+            Va a dejar de aparecer en Vencimientos y en las alertas. Usalo solo si a este cliente no le
+            corresponde presentarlo ni pagarlo; si ya se presentó, usá «Presentar».
+          </p>
+        )}
 
         <div className="mt-4">
           <CampoTexto
@@ -101,7 +117,7 @@ export function DialogoDeNoAplica({
             Cancelar
           </Boton>
           <Boton variante="primario" type="submit" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Marcar «No aplica»'}
+            {guardando ? 'Guardando…' : modo === 'pedir' ? 'Mandar el pedido' : 'Marcar «No aplica»'}
           </Boton>
         </div>
       </form>

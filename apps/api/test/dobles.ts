@@ -352,6 +352,7 @@ export class PedidosDelEquipoFalsos implements RepositorioDePedidosDelEquipo {
       solicitanteUsuarioId: alta.solicitanteUsuarioId,
       destinatarioUsuarioIds: [...alta.destinatarioUsuarioIds],
       clienteId: alta.clienteId,
+      vencimientoId: alta.vencimientoId ?? null,
       asunto: alta.asunto,
       prioridad: alta.prioridad,
       estado: 'ABIERTO',

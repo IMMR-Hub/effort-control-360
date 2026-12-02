@@ -325,6 +325,35 @@ function alcanceDe(sujeto: SujetoAutenticado): AlcanceDePedidos {
   return sujeto.rol === 'direccion' ? { todo: true } : { soloDe: sujeto.usuarioId };
 }
 
+/**
+ * Pedidos de «No aplica» abiertos o en curso, por vencimiento: lo que la fila de
+ * Vencimientos muestra como «No aplica pedido». Una sola consulta, sin N+1.
+ */
+export async function pedidosDeNoAplicaAbiertos(
+  deps: Dependencias,
+): Promise<Map<string, { pedidoId: string; solicitanteNombre: string }>> {
+  const [pedidos, usuarios] = await Promise.all([
+    deps.pedidosDelEquipo.listar({ todo: true }, { estados: NO_TERMINALES }),
+    cargarUsuarios(deps),
+  ]);
+  const porVencimiento = new Map<string, { pedidoId: string; solicitanteNombre: string }>();
+  for (const pedido of pedidos) {
+    if (pedido.vencimientoId && !porVencimiento.has(pedido.vencimientoId)) {
+      porVencimiento.set(pedido.vencimientoId, {
+        pedidoId: pedido.id,
+        solicitanteNombre: nombreDe(usuarios, pedido.solicitanteUsuarioId),
+      });
+    }
+  }
+  return porVencimiento;
+}
+
+const pedirNoAplicaSchema = z
+  .object({
+    motivo: z.string().trim().min(5, 'Escribí por qué no corresponde.').max(500),
+  })
+  .strict();
+
 function noEncontrado(): ErrorDeAplicacion {
   return new ErrorDeAplicacion(404, 'Recurso inexistente.', 'no_encontrado');
 }
@@ -589,6 +618,148 @@ export async function registrarRutasDeSeguimiento(
     });
 
     return respuesta.code(201).send({ mensaje: mensajeASalida(mensaje, await cargarUsuarios(deps)) });
+  });
+
+  /**
+   * «Pedir No aplica» (2026-12-02, Daniel). «No aplica» sigue siendo de dirección
+   * (regla 12): el colaborador lo PIDE. El pedido es una consulta como cualquier
+   * otra —llega a toda dirección, va a Pendientes y al Panel, tiene conversación—
+   * que además nombra el vencimiento. Mismo permiso que una consulta, sobre el
+   * cliente del vencimiento; solicitante y autor, siempre la sesión.
+   */
+  app.post('/api/v1/vencimientos/:id/pedir-no-aplica', async (peticion, respuesta) => {
+    const sujeto = autorizar(peticion, 'consulta', 'crear');
+    const { id } = paramsId.parse(peticion.params);
+    const cuerpo = pedirNoAplicaSchema.parse(peticion.body);
+
+    // Fuera de la cartera e inexistente son indistinguibles: 404 en ambos casos.
+    const vencimiento = await deps.vencimientos.buscarPorId(id, filtroDeClientes(sujeto));
+    if (!vencimiento) throw noEncontrado();
+    exigirPermiso(sujeto, 'consulta', 'crear', vencimiento.clienteId);
+    if (vencimiento.estado === 'PRESENTADO' || vencimiento.estado === 'NO_APLICA') {
+      throw new ErrorDeAplicacion(409, 'Esta obligación ya no está pendiente.', 'no_pendiente');
+    }
+    if ((await pedidosDeNoAplicaAbiertos(deps)).has(id)) {
+      throw new ErrorDeAplicacion(409, 'Ya hay un pedido de «No aplica» abierto para esta obligación.', 'ya_pedido');
+    }
+
+    const usuarios = await cargarUsuarios(deps);
+    const destinatarios = [...usuarios.values()].filter((u) => u.rol === 'direccion' && u.activo).map((u) => u.id);
+    if (destinatarios.length === 0) {
+      throw new ErrorDeAplicacion(409, 'No hay nadie de dirección activo para recibir el pedido.', 'sin_destinatarios');
+    }
+
+    const pedido = await deps.pedidosDelEquipo.crear({
+      solicitanteUsuarioId: sujeto.usuarioId,
+      destinatarioUsuarioIds: destinatarios,
+      clienteId: vencimiento.clienteId,
+      vencimientoId: id,
+      asunto: `Pedido de «No aplica»: ${vencimiento.descripcion}`.slice(0, 200),
+      prioridad: 'MEDIA',
+      recordarEl: null,
+      primerMensaje: { canal: 'MENSAJE', ocurridoEn: deps.ahora(), texto: cuerpo.motivo },
+      registradoPorUsuarioId: sujeto.usuarioId,
+    });
+
+    await registrarEvento(deps.bitacora, peticion.log, {
+      usuarioId: sujeto.usuarioId,
+      accion: ACCIONES.PEDIDO_EQUIPO_CREADO,
+      entidad: 'pedido_equipo',
+      entidadId: pedido.id,
+      clienteId: pedido.clienteId,
+      datosDespues: {
+        origen: 'pedido_no_aplica',
+        vencimientoId: id,
+        solicitanteUsuarioId: pedido.solicitanteUsuarioId,
+        destinatarioUsuarioIds: pedido.destinatarioUsuarioIds,
+        asunto: pedido.asunto,
+        motivo: cuerpo.motivo,
+      },
+      ...contexto(peticion),
+    });
+
+    return respuesta.code(201).send({ pedido: pedidoASalida(pedido, usuarios, await cargarNombresDeClientes(deps)) });
+  });
+
+  /**
+   * Dirección aprueba un pedido de «No aplica» con un clic: el vencimiento pasa a
+   * `NO_APLICA` con el motivo del colaborador (y quién lo pidió) en la bitácora, el
+   * hilo recibe la respuesta y el pedido queda resuelto. Si dirección ya lo había
+   * marcado directo, solo se resuelve el pedido. Rechazar es contestar y cancelar,
+   * como cualquier consulta.
+   */
+  app.post('/api/v1/seguimiento/pedidos-equipo/:id/aprobar-no-aplica', async (peticion) => {
+    const sujeto = autorizar(peticion, 'pedido_equipo', 'editar');
+    autorizar(peticion, 'vencimiento', 'editar');
+    const { id } = paramsId.parse(peticion.params);
+
+    const encontrado = await deps.pedidosDelEquipo.buscar(id, { todo: true });
+    if (!encontrado) throw noEncontrado();
+    const { pedido, mensajes } = encontrado;
+    if (!pedido.vencimientoId) {
+      throw new ErrorDeAplicacion(409, 'Este pedido no es un pedido de «No aplica».', 'no_es_no_aplica');
+    }
+    if (!NO_TERMINALES.includes(pedido.estado)) {
+      throw new ErrorDeAplicacion(409, 'Este pedido ya está cerrado.', 'transicion_invalida');
+    }
+    const vencimiento = await deps.vencimientos.buscarPorId(pedido.vencimientoId, filtroDeClientes(sujeto));
+    if (!vencimiento) throw noEncontrado();
+    exigirPermiso(sujeto, 'vencimiento', 'editar', vencimiento.clienteId);
+    if (vencimiento.estado === 'PRESENTADO') {
+      throw new ErrorDeAplicacion(409, 'Esta obligación ya figura como presentada.', 'ya_presentado');
+    }
+
+    // El motivo es el que escribió el colaborador: el primer mensaje del hilo.
+    const motivo = mensajes.find((m) => m.corregidoPorId === null && !m.notaInterna)?.texto ?? '';
+
+    if (vencimiento.estado !== 'NO_APLICA') {
+      await deps.vencimientos.marcarNoAplica(vencimiento.id, sujeto.usuarioId);
+      await registrarEvento(deps.bitacora, peticion.log, {
+        usuarioId: sujeto.usuarioId,
+        accion: ACCIONES.VENCIMIENTO_NO_APLICA,
+        entidad: 'vencimiento',
+        entidadId: vencimiento.id,
+        clienteId: vencimiento.clienteId,
+        datosAntes: { estado: vencimiento.estado },
+        datosDespues: {
+          estado: 'NO_APLICA',
+          motivo,
+          descripcion: vencimiento.descripcion,
+          fechaVencimiento: vencimiento.fechaVencimiento.toISOString().slice(0, 10),
+          pedidoId: pedido.id,
+          pedidoPorUsuarioId: pedido.solicitanteUsuarioId,
+        },
+        ...contexto(peticion),
+      });
+    }
+
+    const mensaje = await deps.pedidosDelEquipo.agregarMensaje(
+      id,
+      datosDeMensaje(
+        {
+          autorUsuarioId: sujeto.usuarioId,
+          canal: 'MENSAJE',
+          ocurridoEn: deps.ahora(),
+          texto: 'Aprobado: la obligación quedó como «No aplica».',
+        },
+        false,
+        sujeto.usuarioId,
+      ),
+    );
+    const resuelto = await deps.pedidosDelEquipo.cambiar(id, { estado: 'RESUELTO' }, sujeto.usuarioId);
+
+    await registrarEvento(deps.bitacora, peticion.log, {
+      usuarioId: sujeto.usuarioId,
+      accion: ACCIONES.PEDIDO_EQUIPO_CAMBIADO,
+      entidad: 'pedido_equipo',
+      entidadId: id,
+      clienteId: pedido.clienteId,
+      datosAntes: { estado: pedido.estado },
+      datosDespues: { estado: 'RESUELTO', mensajeId: mensaje.id, aprobadoNoAplica: true },
+      ...contexto(peticion),
+    });
+
+    return { pedido: pedidoASalida(resuelto, await cargarUsuarios(deps), await cargarNombresDeClientes(deps)) };
   });
 
   /** Un mensaje no se edita ni se borra: la corrección es un mensaje nuevo que lo reemplaza. */

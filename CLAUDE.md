@@ -452,7 +452,10 @@ agregá la entrada — el valor está en que siga creciendo.
     que ya está en OneDrive y recalcula; no cambia datos que alguien escribió) y
     `consulta: crear` («Mis consultas»: cada persona le escribe SU consulta a
     dirección; la ruta usa siempre el usuario de la sesión como solicitante y
-    autor, nunca uno de la petición, y los destinatarios son siempre dirección).
+    autor, nunca uno de la petición, y los destinatarios son siempre dirección;
+    «Pedir No aplica», 2026-12-02, es una consulta así que además nombra el
+    vencimiento: el colaborador lo pide, el vencimiento NO cambia hasta que
+    dirección lo aprueba con `vencimiento: editar`).
     Cambiar la propia contraseña y el propio segundo factor no pasan por la matriz
     (`/api/v1/mi/...`, solo tocan al usuario de la sesión). **Esto lo hace cumplir
     `rbac.test.ts` → «solo dirección puede hacer cambios», que recorre TODA la

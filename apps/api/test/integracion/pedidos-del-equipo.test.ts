@@ -70,6 +70,31 @@ describeSiHayBase('pedidos del equipo contra PostgreSQL real', () => {
     expect(encontrado?.mensajes[0]?.canal).toBe('PRESENCIAL');
   });
 
+  // «Pedir No aplica» (2026-12-02): el pedido guarda de qué vencimiento se trata.
+  it('guarda el vencimiento de un pedido de «No aplica», y null en uno común', async () => {
+    const cliente = await entorno.prisma.cliente.create({
+      data: { nombre: 'GANADERA INDIANA SA', ruc: '80005098-0', tipoPersona: 'JURIDICA' },
+    });
+    const vencimiento = await entorno.prisma.vencimiento.create({
+      data: {
+        clienteId: cliente.id, tipoDocumento: 'ANTICIPO_IRE', descripcion: 'Anticipo IRE 4',
+        entidad: 'DNIT', fechaVencimiento: new Date('2026-11-23'),
+      },
+    });
+
+    const pedido = await repo.crear({
+      solicitanteUsuarioId: ANA, destinatarioUsuarioIds: [LAURA], clienteId: cliente.id,
+      vencimientoId: vencimiento.id, asunto: 'Pedido de «No aplica»: Anticipo IRE 4', prioridad: 'MEDIA',
+      recordarEl: null, registradoPorUsuarioId: ANA,
+      primerMensaje: { canal: 'MENSAJE', ocurridoEn: new Date('2026-12-02T12:00:00Z'), texto: 'No corresponde.' },
+    });
+    const comun = await crearPedido(ANA, 'Pedido sin vencimiento');
+
+    expect(pedido.vencimientoId).toBe(vencimiento.id);
+    expect((await repo.buscar(pedido.id, ALCANCE_DIRECCION))?.pedido.vencimientoId).toBe(vencimiento.id);
+    expect((await repo.listar(ALCANCE_DIRECCION, {})).find((p) => p.id === comun.id)?.vencimientoId).toBeNull();
+  });
+
   it('un colaborador solo ve sus pedidos', async () => {
     const deAna = await crearPedido(ANA, 'Pedido visible de Ana');
     const deBeto = await crearPedido(BETO, 'Pedido reservado de Beto');

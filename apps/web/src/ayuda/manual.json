@@ -60,7 +60,7 @@
       [
        "<b>Responsable</b> (Analía, Ara, Ari, Sandra, Bea, Pedro)",
        "Solo los clientes de su cartera.",
-       "Solo tres cosas: cargar <b>sus propias horas</b>, apretar <b>«Actualizar ahora»</b> (en Faltantes), que trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección. Todo lo demás es de lectura. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las notas internas de dirección. Puede contestar en sus consultas mientras están abiertas o en curso."
+       "Solo tres cosas: cargar <b>sus propias horas</b>, apretar <b>«Actualizar ahora»</b> (en Faltantes), que trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección (entre ellas, <b>«Pedir No aplica»</b> en Vencimientos). Todo lo demás es de lectura. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las notas internas de dirección. Puede contestar en sus consultas mientras están abiertas o en curso."
       ]
      ],
      "encabezado": true
@@ -560,7 +560,8 @@
      "tipo": "puntos",
      "items": [
       "Filtrá por «Nivel de alerta» para ver solo lo vencido o lo próximo.",
-      "Dirección: «Presentar», «Prórroga» y «No aplica» (qué hace cada una está en la sección 5), «Generar del calendario» y «Nuevo vencimiento»."
+      "Dirección: «Presentar», «Prórroga» y «No aplica» (qué hace cada una está en la sección 5), «Generar del calendario» y «Nuevo vencimiento».",
+      "El resto del equipo: «Pedir No aplica» cuando a un cliente le aparece algo que no le corresponde. Se escribe el motivo y le llega a dirección como consulta; hasta que lo aprueben sigue en el radar, con una nota que dice que lo pediste vos."
      ]
     },
     {
@@ -1117,7 +1118,7 @@
     },
     {
      "tipo": "subtitulo",
-     "texto": "Las tres acciones sobre un vencimiento (solo dirección)"
+     "texto": "Las acciones sobre un vencimiento"
     },
     {
      "tipo": "tabla",
@@ -1141,6 +1142,11 @@
        "<b>No aplica</b>",
        "A ese cliente no le corresponde (por ejemplo, un anticipo de IRE cuando el IRE no dejó impuesto).",
        "Pide el motivo, lo saca de Vencimientos y de las alertas, y deja registrado quién y cuándo. Si ya se presentó, se usa «Presentar», no esto."
+      ],
+      [
+       "<b>Pedir No aplica</b>",
+       "Lo mismo, cuando quien lo ve no es de dirección.",
+       "Pide el motivo y se lo manda a dirección como consulta (Seguimiento → Pendientes). Dirección abre el pedido y aprieta <b>«Aprobar No aplica»</b>: queda «No aplica» con tu motivo, y la respuesta la ves en Seguimiento → Equipo. Si no corresponde aprobarlo, dirección te contesta en el hilo y cancela el pedido."
       ]
      ],
      "encabezado": true
@@ -1450,7 +1456,7 @@
    "seccionId": "7-glosario-de-la-a-a-la-z",
    "tipo": "termino",
    "titulo": "No aplica",
-   "texto": "Acción para un vencimiento que a ese cliente no le corresponde. Requiere motivo y queda registrado."
+   "texto": "Acción para un vencimiento que a ese cliente no le corresponde. Requiere motivo y queda registrado. La marca dirección; el resto del equipo la pide con «Pedir No aplica»."
   },
   {
    "id": "7-glosario-de-la-a-a-la-z-onedrive",
@@ -1548,7 +1554,7 @@
    "seccionId": "8-preguntas-frecuentes",
    "tipo": "pregunta",
    "titulo": "A un cliente le aparece algo que no le corresponde.",
-   "texto": "Avisale a dirección: puede marcarlo «No aplica» con el motivo."
+   "texto": "En Vencimientos, en esa fila, tocá «Pedir No aplica» y escribí por qué. Le llega a dirección, que lo aprueba con un clic; la respuesta la ves en Seguimiento → Equipo."
   },
   {
    "id": "8-preguntas-frecuentes-no-veo-un-cliente-que-llevo",

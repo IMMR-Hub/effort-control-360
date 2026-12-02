@@ -96,6 +96,7 @@ interface Contexto {
   reglasDeNotificacion: ReglasDeNotificacionFalsas;
   clientes: ClientesFalsos;
   sesiones: SesionesFalsas;
+  pedidos: PedidosDelEquipoFalsos;
 }
 
 async function montar(): Promise<Contexto> {
@@ -110,6 +111,7 @@ async function montar(): Promise<Contexto> {
   const evidencias = new EvidenciasFalsas();
   const drive = new DriveFalsoDePrueba();
   const solicitudes = new SolicitudesFalsas();
+  const pedidos = new PedidosDelEquipoFalsos();
   const balances = new BalancesFalsos();
   const alertas = new AlertasFalsas();
   const reglasImpositivas = new ReglasImpositivasFalsas();
@@ -163,7 +165,7 @@ async function montar(): Promise<Contexto> {
     sesiones,
     clientes,
     contactos: new ContactosFalsos(),
-    pedidosDelEquipo: new PedidosDelEquipoFalsos(),
+    pedidosDelEquipo: pedidos,
     bitacora,
     documentos,
     procesoMensual,
@@ -203,7 +205,7 @@ async function montar(): Promise<Contexto> {
 
   return {
     app, bitacora, documentos, procesoMensual, vencimientos, obligaciones, evidencias, drive, solicitudes, balances, alertas,
-    usuarios, reglasImpositivas, reglasDeNotificacion, clientes, sesiones,
+    usuarios, reglasImpositivas, reglasDeNotificacion, clientes, sesiones, pedidos,
   };
 }
 
@@ -935,6 +937,129 @@ describe('radar de vencimientos', () => {
         expect(respuesta.statusCode).toBe(403);
       }
       expect(ctx.bitacora.filas.some((f) => f.accion === 'vencimiento.no_aplica')).toBe(false);
+    });
+  });
+
+  /*
+   * «Pedir No aplica» (2026-12-02, Daniel). «No aplica» sigue siendo solo de
+   * dirección (regla 12); el colaborador lo PIDE con motivo y dirección lo aprueba
+   * con un clic. El pedido es una consulta común que además nombra el vencimiento.
+   */
+  describe('pedir «No aplica» (colaborador) y aprobarlo (dirección)', () => {
+    const MOTIVO = 'La liquidación del IRE 2025 no dejó impuesto: no hay anticipo.';
+    async function crear(clienteId = MIO) {
+      const alta = await ctx.app.inject({
+        method: 'POST', url: `/api/v1/clientes/${clienteId}/vencimientos`,
+        headers: { cookie: direccion }, payload: abogacia,
+      });
+      return JSON.parse(alta.body).vencimiento as { id: string; descripcion: string };
+    }
+    const pedir = (id: string, cookie: string, payload: unknown) =>
+      ctx.app.inject({ method: 'POST', url: `/api/v1/vencimientos/${id}/pedir-no-aplica`, headers: { cookie }, payload: payload as never });
+    const aprobar = (pedidoId: string, cookie: string) =>
+      ctx.app.inject({ method: 'POST', url: `/api/v1/seguimiento/pedidos-equipo/${pedidoId}/aprobar-no-aplica`, headers: { cookie } });
+
+    it('el colaborador lo pide con motivo: llega a toda dirección como consulta del vencimiento, que sigue en el radar', async () => {
+      const vencimiento = await crear();
+
+      const respuesta = await pedir(vencimiento.id, auxiliar, { motivo: MOTIVO });
+
+      expect(respuesta.statusCode).toBe(201);
+      const { pedido } = JSON.parse(respuesta.body);
+      expect(pedido).toMatchObject({
+        solicitanteUsuarioId: 'usr-auxiliar', clienteId: MIO, vencimientoId: vencimiento.id, estado: 'ABIERTO',
+      });
+      expect(pedido.asunto).toBe(`Pedido de «No aplica»: ${vencimiento.descripcion}`.slice(0, 200));
+      expect(pedido.destinatarioUsuarioIds).toEqual(expect.arrayContaining(['usr-direccion', 'usr-direccion-acotada']));
+      expect(ctx.pedidos.mensajes.find((m) => m.pedidoId === pedido.id)?.texto).toBe(MOTIVO);
+
+      const radar = JSON.parse((await ctx.app.inject({ method: 'GET', url: '/api/v1/vencimientos', headers: { cookie: auxiliar } })).body);
+      const fila = radar.vencimientos.find((v: { id: string }) => v.id === vencimiento.id);
+      expect(fila.estado).not.toBe('NO_APLICA');
+      expect(fila.pedidoDeNoAplica).toEqual({ pedidoId: pedido.id, solicitanteNombre: expect.any(String) });
+    });
+
+    it('sin motivo, 400; fuera de su cartera, 404; de nuevo mientras está abierto, 409', async () => {
+      const mio = await crear();
+      const ajeno = await crear(AJENO);
+
+      expect((await pedir(mio.id, auxiliar, { motivo: 'no' })).statusCode).toBe(400);
+      expect((await pedir(ajeno.id, auxiliar, { motivo: MOTIVO })).statusCode).toBe(404);
+      expect((await pedir(mio.id, auxiliar, { motivo: MOTIVO })).statusCode).toBe(201);
+      expect((await pedir(mio.id, auxiliar, { motivo: MOTIVO })).statusCode).toBe(409);
+      expect(ctx.pedidos.pedidos).toHaveLength(1);
+    });
+
+    it('dirección no lo pide: lo marca directo', async () => {
+      const vencimiento = await crear();
+
+      expect((await pedir(vencimiento.id, direccion, { motivo: MOTIVO })).statusCode).toBe(403);
+      expect(ctx.pedidos.pedidos).toHaveLength(0);
+    });
+
+    it('aprobar lo marca «No aplica» con el motivo del colaborador, contesta en el hilo y resuelve el pedido', async () => {
+      const vencimiento = await crear();
+      const { pedido } = JSON.parse((await pedir(vencimiento.id, auxiliar, { motivo: MOTIVO })).body);
+
+      const respuesta = await aprobar(pedido.id, direccion);
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(JSON.parse(respuesta.body).pedido.estado).toBe('RESUELTO');
+      expect((await ctx.vencimientos.buscarPorId(vencimiento.id, null))?.estado).toBe('NO_APLICA');
+      const entrada = ctx.bitacora.filas.find((f) => f.accion === 'vencimiento.no_aplica');
+      expect(entrada?.usuarioId).toBe('usr-direccion');
+      expect(entrada?.datosDespues).toMatchObject({ motivo: MOTIVO, pedidoId: pedido.id, pedidoPorUsuarioId: 'usr-auxiliar' });
+      const ultimo = ctx.pedidos.mensajes.filter((m) => m.pedidoId === pedido.id).at(-1);
+      expect(ultimo?.autorUsuarioId).toBe('usr-direccion');
+      expect(ultimo?.texto).toMatch(/^Aprobado/);
+      expect(ultimo?.notaInterna).toBe(false);
+    });
+
+    it('si dirección ya la había marcado directo, aprobar solo resuelve el pedido', async () => {
+      const vencimiento = await crear();
+      const { pedido } = JSON.parse((await pedir(vencimiento.id, auxiliar, { motivo: MOTIVO })).body);
+      await ctx.app.inject({
+        method: 'POST', url: `/api/v1/vencimientos/${vencimiento.id}/no-aplica`,
+        headers: { cookie: direccion }, payload: { motivo: 'No corresponde este período.' },
+      });
+
+      const respuesta = await aprobar(pedido.id, direccion);
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(JSON.parse(respuesta.body).pedido.estado).toBe('RESUELTO');
+      expect(ctx.bitacora.filas.filter((f) => f.accion === 'vencimiento.no_aplica')).toHaveLength(1);
+    });
+
+    it('no se aprueba sobre algo ya presentado, ni un pedido que no es de «No aplica», ni dos veces', async () => {
+      const vencimiento = await crear();
+      const { pedido } = JSON.parse((await pedir(vencimiento.id, auxiliar, { motivo: MOTIVO })).body);
+      await ctx.app.inject({
+        method: 'POST', url: `/api/v1/vencimientos/${vencimiento.id}/presentar`,
+        headers: { cookie: direccion }, payload: { fechaPresentacion: '2026-04-20' },
+      });
+      expect((await aprobar(pedido.id, direccion)).statusCode).toBe(409);
+
+      const consulta = await ctx.app.inject({
+        method: 'POST', url: '/api/v1/seguimiento/consultas', headers: { cookie: auxiliar },
+        payload: { texto: 'No encuentro dónde se carga una prórroga.' },
+      });
+      expect(consulta.statusCode).toBe(201);
+      expect((await aprobar(JSON.parse(consulta.body).pedido.id, direccion)).statusCode).toBe(409);
+
+      const otro = await crear();
+      const segundo = JSON.parse((await pedir(otro.id, auxiliar, { motivo: MOTIVO })).body).pedido;
+      expect((await aprobar(segundo.id, direccion)).statusCode).toBe(200);
+      expect((await aprobar(segundo.id, direccion)).statusCode).toBe(409);
+    });
+
+    it('solo dirección aprueba', async () => {
+      const vencimiento = await crear();
+      const { pedido } = JSON.parse((await pedir(vencimiento.id, auxiliar, { motivo: MOTIVO })).body);
+
+      for (const cookie of [auxiliar, responsable, soloLectura]) {
+        expect((await aprobar(pedido.id, cookie)).statusCode).toBe(403);
+      }
+      expect((await ctx.vencimientos.buscarPorId(vencimiento.id, null))?.estado).not.toBe('NO_APLICA');
     });
   });
 

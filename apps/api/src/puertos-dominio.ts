@@ -1006,6 +1006,8 @@ export interface PedidoAlmacenado {
   readonly solicitanteUsuarioId: string;
   readonly destinatarioUsuarioIds: readonly string[];
   readonly clienteId: string | null;
+  /** «Pedir No aplica» (2026-12-02): el vencimiento que se pide marcar. Null en cualquier otro pedido. */
+  readonly vencimientoId: string | null;
   readonly asunto: string;
   readonly prioridad: Prioridad;
   readonly estado: EstadoDePedido;
@@ -1052,6 +1054,8 @@ export interface AltaDePedido {
   readonly recordarEl: string | null;
   readonly primerMensaje: { readonly canal: string; readonly ocurridoEn: Date; readonly texto: string };
   readonly registradoPorUsuarioId: string;
+  /** Solo en un pedido de «No aplica». */
+  readonly vencimientoId?: string | null;
 }
 
 export type CambioDePedido = Partial<

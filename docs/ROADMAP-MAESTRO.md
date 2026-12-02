@@ -222,9 +222,21 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     **Falta (por eso `[ ]`):** publicar con nadie conectado; ver en pantalla que «Abrir» tarda segundos; cuando
     termine la relectura, mirar los motivos en la base y decidir con Daniel: si son imágenes, OCR o que el equipo
     guarde la DDJJ tal como la baja Marangatú; si es otro formato, enseñarle al reconocedor. Después, que la
-    pantalla avise (hoy el motivo solo está en la base). **Decisiones pendientes de Daniel:** «Pedir No aplica»
-    para colaboradores (propuesta: el colaborador lo pide con motivo, dirección lo aprueba con un clic); renombrar
-    «Presentar» a «Marcar presentado».
+    pantalla avise (hoy el motivo solo está en la base). **Decisión pendiente de Daniel:** renombrar «Presentar» a
+    «Marcar presentado». Publicado el 2026-12-02 (`cd32590`), despliegue confirmado.
+  - [ ] **«Pedir No aplica» (2026-12-02, Daniel: «Sí, hacelo»).** Quien no es dirección, en Vencimientos, aprieta
+    «Pedir No aplica» y escribe el motivo; le llega a toda dirección como consulta (Pendientes, Panel, conversación)
+    con asunto «Pedido de «No aplica»: <descripción>»; la fila dice «No aplica» pedido por <nombre> y no se puede
+    pedir dos veces. Dirección abre el pedido y aprieta «Aprobar No aplica»: vencimiento a `NO_APLICA` con el motivo
+    del colaborador, quién lo pidió y el pedido en la bitácora; mensaje «Aprobado…» en el hilo; pedido resuelto. Si ya
+    estaba «No aplica», solo resuelve; si ya está presentado, 409. Rechazar = contestar y cancelar. Regla 12 intacta:
+    el permiso del colaborador es `consulta: crear`; el cambio lo hace dirección (`vencimiento: editar`). Migración
+    `20261202120000_pedido_de_no_aplica` (solo agrega `pedido_del_equipo.vencimiento_id`, nula, con FK e índice).
+    Spec `docs/superpowers/specs/2026-12-02-pedir-no-aplica-design.md`. Manual 29 págs. (tabla de acciones, Quién ve
+    qué, preguntas frecuentes). Pruebas: API 643/643, integración de pedidos 17/17 contra la base (con la migración),
+    web 378/378 en la segunda corrida (la primera tuvo 1 intermitente del Panel con la máquina cargada; solo, 34/34).
+    **Falta (por eso `[ ]`):** publicar con nadie conectado (migración con respaldo previo) y verlo en pantalla de los
+    dos lados: un colaborador lo pide (Claude no entra con cuentas del equipo) y dirección lo aprueba.
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
     **Ojo (aparte, sin tocar):** los trabajos automáticos (sincronización, evaluación de alertas, presentaciones
