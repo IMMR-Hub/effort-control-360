@@ -323,7 +323,9 @@ describe('panel general', () => {
         // Las alertas, la documentación, el balance y la liquidación son de GARSO.
         expect(screen.getByText('Alertas críticas').closest('div')!.textContent).toContain('0');
         expect(screen.getByText('Balances sin aprobar').closest('div')!.textContent).toContain('0');
-      });
+        // 2026-12-02: con la suite entera corriendo, la animación (4 → 0) tardaba más que el
+        // segundo por defecto de `waitFor` y la prueba fallaba a medio camino («4443»).
+      }, { timeout: 5000 });
       expect(screen.getByText(/Mostrando: .*cliente: OTRO S\.A\./)).toBeVisible();
       const tablaVencimientos = within(screen.getByRole('table', { name: 'Vencimientos más urgentes' }));
       expect(tablaVencimientos.queryByText('Presentación anual ante Abogacía')).not.toBeInTheDocument();

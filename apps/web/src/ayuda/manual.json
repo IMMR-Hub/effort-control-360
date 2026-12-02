@@ -105,7 +105,8 @@
       "<b>«Cliente»</b>: «Todos los clientes» o uno solo. Solo muestra clientes activos de tu cartera.",
       "<b>«Colaborador»</b> (solo dirección): «Todo el equipo» o una persona, para ver de una vez todos los clientes de su cartera. Está en Panel, Seguimiento, Documentos / IVA, Vencimientos, Faltantes, Balances, Liquidaciones y Alertas. Si el cliente elegido no es de esa persona, «Cliente» vuelve a «Todos los clientes». El Excel dice qué colaborador estaba elegido.",
       "En <b>Clientes</b> hay además un buscador: <b>«Buscar por nombre, código o RUC»</b> (no importan mayúsculas ni tildes).",
-      "En <b>Vencimientos</b>, <b>«Nivel de alerta»</b>: Todos, Vencidos, Próximos (15 días o menos), Solo críticos, Solo altos, Medios, Informativos, Sin alerta."
+      "En <b>Vencimientos</b>, <b>«Nivel de alerta»</b>: Todos, Vencidos, Próximos (15 días o menos), Solo críticos, Solo altos, Medios, Informativos, Sin alerta.",
+      "En <b>Seguimiento</b> (pestañas Clientes y Pendientes), <b>«Terminación de RUC»</b>: «Todas» o «Termina en 0» a «Termina en 9», la última cifra del RUC antes del guion (la que usa la DNIT para el día de vencimiento). Con una terminación elegida no entran los pendientes sin cliente ni los clientes con RUC pendiente."
      ]
     },
     {

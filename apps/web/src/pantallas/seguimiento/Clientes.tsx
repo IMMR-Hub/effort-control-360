@@ -81,6 +81,15 @@ import {
   sufijoDeColaborador,
   useFiltroDeColaborador,
 } from '../../ui/FiltroDeColaborador.js';
+import {
+  FiltroDeTerminacionSelector,
+  TODAS_LAS_TERMINACIONES,
+  coincideConTerminacion,
+  filtroDeTerminacionEnPalabras,
+  sufijoDeTerminacion,
+  terminacionesDeClientes,
+  type FiltroDeTerminacion,
+} from '../../ui/FiltroDeTerminacionDeRuc.js';
 import { BotonDescargarExcel } from '../../ui/BotonDescargarExcel.js';
 import { hoja, type HojaDeReporte, type Reporte } from '../../ui/reporteExcel.js';
 import { ETIQUETA_ESTADO, ROLES_QUE_ABREN } from './comun.js';
@@ -257,6 +266,7 @@ export default function SeguimientoDeClientes({
   );
   const [filtroDeCliente, setFiltroDeCliente] = useState<FiltroDeCliente>(clienteInicial);
   const colaborador = useFiltroDeColaborador(filtroDeCliente, setFiltroDeCliente, colaboradorInicial);
+  const [terminacion, setTerminacion] = useState<FiltroDeTerminacion>(TODAS_LAS_TERMINACIONES);
 
   const [altaAbierta, setAltaAbierta] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -460,14 +470,16 @@ export default function SeguimientoDeClientes({
   const nombreCliente = clientes.find((c) => c.id === clienteSeleccionado)?.nombre ?? '';
 
   // Tabla e indicadores cuentan lo mismo: lo del cliente elegido (o todos).
+  const terminaciones = useMemo(() => terminacionesDeClientes(clientes), [clientes]);
   const filasVisibles = useMemo(
     () =>
       filas.filter(
         (f) =>
           coincideConCliente(f.solicitud.clienteId, filtroDeCliente) &&
-          coincideConColaborador(f.solicitud.clienteId, colaborador),
+          coincideConColaborador(f.solicitud.clienteId, colaborador) &&
+          coincideConTerminacion(f.solicitud.clienteId, terminacion, terminaciones),
       ),
-    [filas, filtroDeCliente, colaborador.cartera],
+    [filas, filtroDeCliente, colaborador.cartera, terminacion, terminaciones],
   );
 
   /**
@@ -505,6 +517,7 @@ export default function SeguimientoDeClientes({
     const filtros = [
       ...filtroDeColaboradorEnPalabras(colaborador),
       filtroDeClienteEnPalabras(filtroDeCliente, clientes),
+      ...filtroDeTerminacionEnPalabras(terminacion),
       `Período: ${periodoActivo}${filtro.tipo === 'mes' ? '' : ` (rango elegido: ${describirFiltro(filtro)})`}`,
     ];
 
@@ -597,6 +610,11 @@ export default function SeguimientoDeClientes({
               onCambiar={cambiarFiltroDeCliente}
               cartera={colaborador.cartera}
             />
+            <FiltroDeTerminacionSelector
+              id="filtroDeTerminacionSeguimiento"
+              valor={terminacion}
+              onCambiar={setTerminacion}
+            />
             <BotonDescargarExcel reporte={reporte} detalleDelNombre={nombreDelClienteFiltrado(filtroDeCliente, clientes)} />
           </div>
         </div>
@@ -653,7 +671,7 @@ export default function SeguimientoDeClientes({
               regla
                 ? `Plazo: ${regla.diasHabilesDePlazo}º día hábil · Aviso ${regla.horaDeEnvio} · Insiste cada ${regla.reintentarCadaDiasHabiles} días hábiles`
                 : 'Sin regla de "Entrega de documentación" configurada todavía.'
-            }${sufijoDeColaborador(colaborador)}${filtroDeCliente === TODOS_LOS_CLIENTES ? '' : ` · cliente: ${nombreDelClienteFiltrado(filtroDeCliente, clientes)}`}`}
+            }${sufijoDeColaborador(colaborador)}${filtroDeCliente === TODOS_LOS_CLIENTES ? '' : ` · cliente: ${nombreDelClienteFiltrado(filtroDeCliente, clientes)}`}${sufijoDeTerminacion(terminacion)}`}
           />
           <Tabla etiqueta="Estado de entrega de documentación por cliente">
             <thead>
@@ -719,7 +737,9 @@ export default function SeguimientoDeClientes({
               {filas.length > 0 && filasVisibles.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-sm text-tinta-tenue">
-                    Este cliente no tiene el seguimiento abierto para este período.
+                    {terminacion === TODAS_LAS_TERMINACIONES
+                      ? 'Este cliente no tiene el seguimiento abierto para este período.'
+                      : 'Ningún cliente con estos filtros tiene el seguimiento abierto para este período.'}
                   </td>
                 </tr>
               )}

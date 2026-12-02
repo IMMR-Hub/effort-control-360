@@ -48,7 +48,8 @@ function unCliente(id: string, nombre: string) {
 }
 
 const GARSO = unCliente('cli-garso', 'GARSO S.A.');
-const OTRO = unCliente('cli-otro', 'OTRO S.A.');
+// RUC distinto al de GARSO (termina en 1, no en 6): lo usa el filtro por terminación de RUC.
+const OTRO = { ...unCliente('cli-otro', 'OTRO S.A.'), ruc: '80012341-0' };
 
 const REGLA = {
   id: 'regla-1',
@@ -376,5 +377,28 @@ describe('abrir el seguimiento de todos', () => {
       reglaId: REGLA.id,
     });
     expect(mock.fetchMock.mock.calls.some(([url]) => /\/clientes\/[^/]+\/solicitudes-documentacion/.test(String(url)))).toBe(false);
+  });
+});
+
+// 2026-12-02 (reunión con el equipo): la DNIT vence por terminación de RUC, y el
+// seguimiento se organiza igual. GARSO termina en 6 y OTRO en 1.
+describe('filtro por terminación de RUC', () => {
+  it('deja solo los clientes con esa terminación, lo dice y el Excel lo anota', async () => {
+    await montar();
+
+    await usuario.selectOptions(screen.getByLabelText('Terminación de RUC'), '1');
+
+    expect(screen.queryByText('GARSO S.A.', { selector: 'td' })).not.toBeInTheDocument();
+    expect(screen.getByText('OTRO S.A.', { selector: 'td' })).toBeVisible();
+    expect(screen.getByText(/· RUC terminado en 1/)).toBeVisible();
+
+    await usuario.click(screen.getByRole('button', { name: 'Descargar Excel' }));
+    await waitFor(() => expect(descargarReporte).toHaveBeenCalledTimes(1));
+    const [reporte] = descargarReporte.mock.calls[0] as unknown as [Reporte, string | null];
+    expect(reporte.filtros).toContain('Terminación de RUC: 1');
+    expect(reporte.hojas[0]!.filas).toHaveLength(1);
+
+    await usuario.selectOptions(screen.getByLabelText('Terminación de RUC'), '');
+    expect(screen.getByText('GARSO S.A.', { selector: 'td' })).toBeVisible();
   });
 });

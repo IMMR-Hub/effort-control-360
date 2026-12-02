@@ -1114,3 +1114,35 @@ describe('pedido de «No aplica»', () => {
     expect(screen.queryByRole('button', { name: 'Aprobar No aplica' })).not.toBeInTheDocument();
   });
 });
+
+// 2026-12-02 (reunión con el equipo): filtrar Pendientes por terminación de RUC del cliente.
+describe('Pendientes: filtro por terminación de RUC', () => {
+  const GARSO = { id: 'cli-garso', nombre: 'GARSO S.A.', ruc: '80017726-6', activo: true };
+  const OTRO = { id: 'cli-otro', nombre: 'OTRO S.A.', ruc: '80012341-0', activo: true };
+  const SIN_RUC = { id: 'cli-sin', nombre: 'SIN RUC S.A.', ruc: null, activo: true };
+
+  it('deja solo lo de clientes con esa terminación; sin cliente o sin RUC no entra', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([
+        unItem({ id: 'p1', titulo: 'Pedido sin cliente' }),
+        unItem({ id: 'p2', titulo: 'Pedido sobre GARSO', clienteId: 'cli-garso' }),
+        unItem({ id: 'p3', titulo: 'Pedido sobre SIN RUC', clienteId: 'cli-sin' }),
+        unaSolicitud('sol-otro', 'cli-otro', 'OTRO S.A.'),
+      ]),
+    );
+    await montar({ clientes: [GARSO, OTRO, SIN_RUC] });
+    await screen.findByText('Pedido sobre GARSO');
+
+    await usuario.selectOptions(screen.getByLabelText('Terminación de RUC'), '6');
+
+    expect(screen.getByText('Pedido sobre GARSO')).toBeVisible();
+    expect(screen.queryByText('Pedido sin cliente')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pedido sobre SIN RUC')).not.toBeInTheDocument();
+    expect(screen.queryByText('Documentación 2026-11 de OTRO S.A.')).not.toBeInTheDocument();
+    expect(screen.getByText(/con estos filtros se ven 1 .*· RUC terminado en 6/)).toBeVisible();
+
+    await usuario.selectOptions(screen.getByLabelText('Terminación de RUC'), '1');
+    expect(screen.getByText('Documentación 2026-11 de OTRO S.A.')).toBeVisible();
+    expect(screen.queryByText('Pedido sobre GARSO')).not.toBeInTheDocument();
+  });
+});

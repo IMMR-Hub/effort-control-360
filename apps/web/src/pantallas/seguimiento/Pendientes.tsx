@@ -28,6 +28,14 @@ import {
   type FiltroDeCliente,
 } from '../../ui/FiltroDeCliente.js';
 import {
+  FiltroDeTerminacionSelector,
+  TODAS_LAS_TERMINACIONES,
+  coincideConTerminacion,
+  sufijoDeTerminacion,
+  terminacionesDeClientes,
+  type FiltroDeTerminacion,
+} from '../../ui/FiltroDeTerminacionDeRuc.js';
+import {
   FiltroDeColaboradorSelector,
   sufijoDeColaborador,
   useFiltroDeColaborador,
@@ -78,6 +86,8 @@ export default function Pendientes({
   // Solo dirección ve el selector (lo decide el propio filtro); su lista del equipo sirve también para «Derivar».
   const colaborador = useFiltroDeColaborador(filtroDeCliente, setFiltroDeCliente, colaboradorInicial);
   const [clientes, setClientes] = useState<readonly Cliente[]>([]);
+  const [terminacion, setTerminacion] = useState<FiltroDeTerminacion>(TODAS_LAS_TERMINACIONES);
+  const terminaciones = useMemo(() => terminacionesDeClientes(clientes), [clientes]);
   const destinatarios = useMemo(() => destinatariosPosibles(colaborador.colaboradores), [colaborador.colaboradores]);
 
   const [datos, setDatos] = useState<{ items: readonly ItemDeBandeja[]; resumen: ResumenDePendientes } | null>(null);
@@ -140,7 +150,8 @@ export default function Pendientes({
       (tipo === '' || item.tipo === tipo) &&
       (prioridad === '' || item.prioridad === prioridad) &&
       coincideConElCliente(item, filtroDeCliente) &&
-      coincideConElColaborador(item, colaborador),
+      coincideConElColaborador(item, colaborador) &&
+      coincideConTerminacion(item.clienteId, terminacion, terminaciones),
   );
   const filtrado = visibles.length !== datos.items.length;
   const clienteFiltrado = nombreDelClienteFiltrado(filtroDeCliente, clientes);
@@ -159,7 +170,7 @@ export default function Pendientes({
       <Tarjeta>
         <EncabezadoTarjeta
           titulo="Todo lo abierto"
-          descripcion={`${resumenEnTexto(datos.resumen)}${filtrado ? ` · con estos filtros se ven ${visibles.length}` : ''}${sufijoDeColaborador(colaborador)}${clienteFiltrado ? ` · cliente: ${clienteFiltrado}` : ''}`}
+          descripcion={`${resumenEnTexto(datos.resumen)}${filtrado ? ` · con estos filtros se ven ${visibles.length}` : ''}${sufijoDeColaborador(colaborador)}${clienteFiltrado ? ` · cliente: ${clienteFiltrado}` : ''}${sufijoDeTerminacion(terminacion)}`}
           acciones={
             <div className="flex flex-wrap items-end gap-3">
               <FiltroDeColaboradorSelector id="filtroColaboradorPendientes" filtro={colaborador} />
@@ -169,6 +180,11 @@ export default function Pendientes({
                 valor={filtroDeCliente}
                 onCambiar={setFiltroDeCliente}
                 cartera={colaborador.cartera}
+              />
+              <FiltroDeTerminacionSelector
+                id="filtroTerminacionPendientes"
+                valor={terminacion}
+                onCambiar={setTerminacion}
               />
               <CampoSelect
                 id="filtroTipoPendientes"

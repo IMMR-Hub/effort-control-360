@@ -526,6 +526,9 @@ def _armar_manual():
         "ni tildes).",
         "En <b>Vencimientos</b>, <b>«Nivel de alerta»</b>: Todos, Vencidos, Próximos (15 días o menos), Solo "
         "críticos, Solo altos, Medios, Informativos, Sin alerta.",
+        "En <b>Seguimiento</b> (pestañas Clientes y Pendientes), <b>«Terminación de RUC»</b>: «Todas» o «Termina en "
+        "0» a «Termina en 9», la última cifra del RUC antes del guion (la que usa la DNIT para el día de vencimiento). "
+        "Con una terminación elegida no entran los pendientes sin cliente ni los clientes con RUC pendiente.",
     ])
     h.append(P("«Descargar Excel»", "h2"))
     h.append(P("Está en casi todas las pantallas y baja <b>exactamente lo que estás viendo</b>, con los filtros puestos. "

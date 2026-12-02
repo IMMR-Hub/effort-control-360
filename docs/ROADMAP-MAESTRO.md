@@ -239,8 +239,14 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     → migración aplicada (conteos iguales antes y después; `vencimiento_id` nula) → push → despliegue confirmado.
     **Falta (por eso `[ ]`):** verlo en pantalla de los dos lados: un colaborador lo pide (Claude no entra con
     cuentas del equipo) y dirección lo aprueba.
-  - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (a) Seguimiento: filtrar por terminación
-    de RUC (la función `terminacionDeRuc` de `@effort/core` ya existe; falta confirmar en qué pestaña); (b) los
+  - [ ] **Seguimiento: filtro «Terminación de RUC» (2026-12-02, reunión; Daniel: «En las dos»).** En Clientes y en
+    Pendientes: «Todas» o «Termina en 0…9», con `terminacionDeRuc` de `@effort/core` (la misma del calendario). Lo
+    sin cliente y los clientes con RUC pendiente no entran con una terminación elegida; la descripción de la tabla
+    dice « · RUC terminado en N» y el Excel de Clientes anota «Terminación de RUC: N». Componente compartido
+    `apps/web/src/ui/FiltroDeTerminacionDeRuc.tsx`. Manual 29 págs. Web 380/380 (se le dio 5 s a la espera de la
+    animación del Panel, que fallaba con la suite entera: «4443» a medio camino). **Falta (por eso `[ ]`):** verlo
+    en pantalla.
+  - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
     automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de
     alcance de esta etapa); (c) bajar las DDJJ de Marangatú solas: investigación en curso (API, captcha,
