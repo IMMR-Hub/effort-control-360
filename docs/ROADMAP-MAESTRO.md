@@ -235,8 +235,18 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     Spec `docs/superpowers/specs/2026-12-02-pedir-no-aplica-design.md`. Manual 29 págs. (tabla de acciones, Quién ve
     qué, preguntas frecuentes). Pruebas: API 643/643, integración de pedidos 17/17 contra la base (con la migración),
     web 378/378 en la segunda corrida (la primera tuvo 1 intermitente del Panel con la máquina cargada; solo, 34/34).
-    **Falta (por eso `[ ]`):** publicar con nadie conectado (migración con respaldo previo) y verlo en pantalla de los
-    dos lados: un colaborador lo pide (Claude no entra con cuentas del equipo) y dirección lo aprueba.
+    **Publicado el 2026-12-02 (`b2f26ec`):** respaldo `respaldos/respaldo-2026-12-02T17-16-29.json` (128.688 filas)
+    → migración aplicada (conteos iguales antes y después; `vencimiento_id` nula) → push → despliegue confirmado.
+    **Falta (por eso `[ ]`):** verlo en pantalla de los dos lados: un colaborador lo pide (Claude no entra con
+    cuentas del equipo) y dirección lo aprueba.
+  - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (a) Seguimiento: filtrar por terminación
+    de RUC (la función `terminacionDeRuc` de `@effort/core` ya existe; falta confirmar en qué pestaña); (b) los
+    recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
+    automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de
+    alcance de esta etapa); (c) bajar las DDJJ de Marangatú solas: investigación en curso (API, captcha,
+    condiciones de uso, claves de los clientes). Relectura de DDJJ: las de ~1 MB son imágenes (confirmado en la
+    base: «Sin texto»), y hay un formato con texto que el reconocedor no conoce («DECLARACIÓN JURADA ORIGINAL
+    Formulario:120 V4 …», 091 y 107): hace falta un PDF de muestra para enseñárselo.
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
     **Ojo (aparte, sin tocar):** los trabajos automáticos (sincronización, evaluación de alertas, presentaciones
