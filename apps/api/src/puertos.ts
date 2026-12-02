@@ -37,6 +37,8 @@ export interface UsuarioListado {
   readonly rol: Rol;
   readonly activo: boolean;
   readonly veTodosLosClientes: boolean;
+  /** «Manda recordatorios a clientes» (2026-12-02): solo dirección la cambia. */
+  readonly enviaRecordatorios: boolean;
   readonly ultimoAccesoEn: Date | null;
   /** Guaraníes por hora. Sensible: solo dirección lo ve y lo edita. Ver DISCREPANCIAS 35. */
   readonly costoPorHora: bigint | null;
@@ -76,6 +78,7 @@ export type CamposEditablesDeUsuario = {
   rol?: Rol | undefined;
   activo?: boolean | undefined;
   veTodosLosClientes?: boolean | undefined;
+  enviaRecordatorios?: boolean | undefined;
   costoPorHora?: bigint | undefined;
 };
 

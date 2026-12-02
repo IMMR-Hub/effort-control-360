@@ -89,6 +89,8 @@ const edicionSchema = z
     rol: rolSchema.optional(),
     activo: z.boolean().optional(),
     veTodosLosClientes: z.boolean().optional(),
+    /** «Manda recordatorios a clientes» (2026-12-02): la ruta ya es solo de dirección. */
+    enviaRecordatorios: z.boolean().optional(),
     costoPorHora: costoPorHoraSchema.optional(),
     /** Si se manda, reemplaza la cartera entera. Si se omite, no se toca. */
     clientesAsignados: z.array(idSchema).optional(),
@@ -279,12 +281,14 @@ export async function registrarRutasDeUsuarios(
         rol: previo.rol,
         activo: previo.activo,
         veTodosLosClientes: previo.veTodosLosClientes,
+        enviaRecordatorios: previo.enviaRecordatorios,
         costoPorHora: importeASalida(previo.costoPorHora),
       },
       datosDespues: {
         rol: usuario.rol,
         activo: usuario.activo,
         veTodosLosClientes: usuario.veTodosLosClientes,
+        enviaRecordatorios: usuario.enviaRecordatorios,
         costoPorHora: importeASalida(usuario.costoPorHora),
       },
       ip: peticion.ip,

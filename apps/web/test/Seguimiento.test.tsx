@@ -7,7 +7,7 @@
  * exactamente eso.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -146,9 +146,9 @@ afterEach(() => {
  * Desde 2026-11-27 Seguimiento abre en «Pendientes»; la pantalla de siempre es la
  * pestaña «Clientes». Estos tests la abren directo, salvo el que prueba la pestaña.
  */
-async function montar(rol: string = 'direccion', { conPestanaInicial = true } = {}) {
+async function montar(rol: string = 'direccion', { conPestanaInicial = true, enviaRecordatorios = false } = {}) {
   mock.mockDeRuta('GET /api/v1/yo', () =>
-    respuestaJson({ usuarioId: 'u1', rol, veTodosLosClientes: true, cantidadDeClientesAsignados: 0 }),
+    respuestaJson({ usuarioId: 'u1', rol, veTodosLosClientes: true, cantidadDeClientesAsignados: 0, enviaRecordatorios }),
   );
   mock.mockDeRuta('GET /api/v1/csrf', () => respuestaJson({ csrfToken: 'token-de-prueba' }));
   mock.mockDeRuta('GET /api/v1/clientes', () => respuestaJson({ clientes: [GARSO, OTRO] }));
@@ -400,5 +400,56 @@ describe('filtro por terminación de RUC', () => {
 
     await usuario.selectOptions(screen.getByLabelText('Terminación de RUC'), '');
     expect(screen.getByText('GARSO S.A.', { selector: 'td' })).toBeVisible();
+  });
+});
+
+// 2026-12-02 (Daniel): los recordatorios los manda Ariana por WhatsApp. El botón abre
+// WhatsApp con el texto escrito; lo envía ella. Al volver, «Sí, lo mandé» lo registra.
+describe('recordatorio por WhatsApp', () => {
+  it('dirección: abre WhatsApp con el mensaje del cliente y, si lo mandó, lo registra', async () => {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    await montar();
+    mock.mockDeRuta('POST /api/v1/solicitudes-documentacion/sol-garso/recordatorio-whatsapp', () =>
+      respuestaJson({ contacto: { id: 'c9' }, solicitud: { ...SOLICITUD_DE_GARSO, recordatoriosEnviados: 2 } }, { status: 201 }),
+    );
+
+    // OTRO ya entregó: no hay nada que recordarle.
+    expect(screen.queryByRole('button', { name: 'WhatsApp a OTRO S.A.' })).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'WhatsApp a GARSO S.A.' }));
+
+    expect(abrir).toHaveBeenCalledTimes(1);
+    const [url] = abrir.mock.calls[0]!;
+    expect(String(url)).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    expect(decodeURIComponent(String(url).split('text=')[1]!)).toContain('Hola, GARSO S.A. Le escribimos de EFFORT');
+
+    const dialogo = await screen.findByRole('dialog', { name: /Recordatorio a GARSO S\.A\./ });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, lo mandé' }));
+
+    await waitFor(() =>
+      expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-garso/recordatorio-whatsapp')).toHaveLength(1),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Recordatorio a/ })).not.toBeInTheDocument());
+    abrir.mockRestore();
+  });
+
+  it('«No lo mandé» no registra nada', async () => {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    await montar();
+    await usuario.click(screen.getByRole('button', { name: 'WhatsApp a GARSO S.A.' }));
+    await usuario.click(within(await screen.findByRole('dialog', { name: /Recordatorio a/ })).getByRole('button', { name: 'No lo mandé' }));
+
+    expect(screen.queryByRole('dialog', { name: /Recordatorio a/ })).not.toBeInTheDocument();
+    expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-garso/recordatorio-whatsapp')).toHaveLength(0);
+    abrir.mockRestore();
+  });
+
+  it('quien no es de dirección lo ve solo con la marca «Manda recordatorios a clientes»', async () => {
+    await montar('responsable');
+    expect(screen.queryByRole('button', { name: /^WhatsApp a / })).not.toBeInTheDocument();
+  });
+
+  it('con la marca, una responsable ve el botón', async () => {
+    await montar('responsable', { enviaRecordatorios: true });
+    expect(screen.getByRole('button', { name: 'WhatsApp a GARSO S.A.' })).toBeVisible();
   });
 });

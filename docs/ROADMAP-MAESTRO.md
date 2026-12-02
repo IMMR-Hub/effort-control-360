@@ -246,6 +246,21 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     `apps/web/src/ui/FiltroDeTerminacionDeRuc.tsx`. Manual 29 págs. Web 380/380 (se le dio 5 s a la espera de la
     animación del Panel, que fallaba con la suite entera: «4443» a medio camino). **Falta (por eso `[ ]`):** verlo
     en pantalla.
+  - [ ] **Recordatorio por WhatsApp (2026-12-02; Daniel: «Hacé el botón de WhatsApp»; «Lo hace Ariana Campos. Solo
+    ella»; «lo deben ver Ariana, Laura, Lili y yo. Solo nosotros 3 podemos asignar o dar de baja a quien más pueda
+    hacer eso»).** Botón «WhatsApp» en Seguimiento → Clientes (clientes sin entregar): abre WhatsApp con el texto de
+    `mensajeDeRecordatorio` (`@effort/core`), al chat del cliente si tiene teléfono (`0981…` → `595981…`) o para elegir
+    el contacto si no (hoy NINGUNO de los 88 activos tiene teléfono, ni en la base ni en la planilla). «¿Lo mandaste?»
+    → «Sí, lo mandé» registra contacto WhatsApp saliente de la solicitud y suma un aviso. Lo ven dirección y quien
+    tenga la marca por persona «Manda recordatorios a clientes» (`usuario.envia_recordatorios`, migración
+    `20261202190000_marca_manda_recordatorios`), que solo dirección prende en Equipo → Editar. Regla 12: cuarta
+    excepción, por persona (CLAUDE.md). El sistema NO envía nada: el envío automático (WhatsApp Business) espera la
+    orden expresa de Daniel («Yo daré la orden para iniciar eso»). De paso: sin regla de «Entrega de documentación»,
+    «Próxima acción» dice «Sin regla de recordatorios» en vez de «Avisos agotados — decidir» con 0 avisos. Spec
+    `docs/superpowers/specs/2026-12-02-recordatorio-por-whatsapp-design.md`. Pruebas: API 648/648, integración de
+    repositorios 58/58 contra la base, web 385/385, core 263/263. **Falta (por eso `[ ]`):** publicar (migración con
+    respaldo, nadie conectado); que dirección le prenda a Ariana la marca y «Ve toda la cartera» (hoy ve 15 de 88);
+    cargar los teléfonos de los clientes; verlo en pantalla con Ariana.
   - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
     automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de

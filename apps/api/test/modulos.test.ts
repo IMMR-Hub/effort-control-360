@@ -97,6 +97,7 @@ interface Contexto {
   clientes: ClientesFalsos;
   sesiones: SesionesFalsas;
   pedidos: PedidosDelEquipoFalsos;
+  contactos: ContactosFalsos;
 }
 
 async function montar(): Promise<Contexto> {
@@ -112,6 +113,7 @@ async function montar(): Promise<Contexto> {
   const drive = new DriveFalsoDePrueba();
   const solicitudes = new SolicitudesFalsas();
   const pedidos = new PedidosDelEquipoFalsos();
+  const contactos = new ContactosFalsos();
   const balances = new BalancesFalsos();
   const alertas = new AlertasFalsas();
   const reglasImpositivas = new ReglasImpositivasFalsas();
@@ -164,7 +166,7 @@ async function montar(): Promise<Contexto> {
     usuarios,
     sesiones,
     clientes,
-    contactos: new ContactosFalsos(),
+    contactos,
     pedidosDelEquipo: pedidos,
     bitacora,
     documentos,
@@ -205,7 +207,7 @@ async function montar(): Promise<Contexto> {
 
   return {
     app, bitacora, documentos, procesoMensual, vencimientos, obligaciones, evidencias, drive, solicitudes, balances, alertas,
-    usuarios, reglasImpositivas, reglasDeNotificacion, clientes, sesiones, pedidos,
+    usuarios, reglasImpositivas, reglasDeNotificacion, clientes, sesiones, pedidos, contactos,
   };
 }
 
@@ -1696,6 +1698,84 @@ describe('solicitudes de documentación', () => {
     });
   });
 
+  /*
+   * Recordatorio por WhatsApp (2026-12-02, Daniel): lo manda una persona (Ariana)
+   * desde su WhatsApp; el sistema registra que se mandó. Lo pueden registrar
+   * dirección y quien tenga la marca «Manda recordatorios a clientes», que solo
+   * dirección prende o apaga. El sistema no envía nada (REGLA 0-bis).
+   */
+  describe('recordatorio por WhatsApp', () => {
+    async function abrir(clienteId = MIO) {
+      const alta = await ctx.app.inject({
+        method: 'POST', url: `/api/v1/clientes/${clienteId}/solicitudes-documentacion`,
+        headers: { cookie: direccion }, payload: { periodo: PERIODO, cuentaDesde: '2026-04-01' },
+      });
+      return JSON.parse(alta.body).solicitud as { id: string };
+    }
+    const registrar = (solicitudId: string, cookie: string) =>
+      ctx.app.inject({
+        method: 'POST', url: `/api/v1/solicitudes-documentacion/${solicitudId}/recordatorio-whatsapp`,
+        headers: { cookie },
+      });
+    const darMarca = (usuarioId: string) => {
+      const usuario = ctx.usuarios.usuarios.find((u) => u.id === usuarioId)!;
+      usuario.enviaRecordatorios = true;
+    };
+
+    it('dirección lo registra: contacto WhatsApp saliente de la solicitud, suma un aviso y queda en la bitácora', async () => {
+      const solicitud = await abrir();
+
+      const respuesta = await registrar(solicitud.id, direccion);
+
+      expect(respuesta.statusCode).toBe(201);
+      expect(ctx.contactos.contactos).toHaveLength(1);
+      expect(ctx.contactos.contactos[0]).toMatchObject({
+        clienteId: MIO, periodo: PERIODO, solicitudId: solicitud.id, canal: 'WHATSAPP', direccion: 'SALIENTE',
+        origenContacto: 'MANUAL', registradoPorUsuarioId: 'usr-direccion', huboRespuesta: false,
+        resumen: 'Recordatorio de documentación por WhatsApp',
+      });
+      expect(ctx.solicitudes.solicitudes[0]!.recordatoriosEnviados).toBe(1);
+      const evento = ctx.bitacora.filas.find((f) => f.accion === 'contacto.registrado');
+      expect(evento).toMatchObject({ usuarioId: 'usr-direccion', clienteId: MIO });
+      expect(evento?.datosDespues).toMatchObject({ canal: 'WHATSAPP', origen: 'recordatorio_whatsapp' });
+    });
+
+    it('quien tiene la marca lo registra; sin la marca, 403', async () => {
+      const solicitud = await abrir();
+
+      expect((await registrar(solicitud.id, auxiliar)).statusCode).toBe(403);
+      expect(ctx.contactos.contactos).toHaveLength(0);
+
+      darMarca('usr-auxiliar');
+      expect((await registrar(solicitud.id, auxiliar)).statusCode).toBe(201);
+      expect(ctx.contactos.contactos[0]!.registradoPorUsuarioId).toBe('usr-auxiliar');
+      expect(ctx.solicitudes.solicitudes[0]!.recordatoriosEnviados).toBe(1);
+    });
+
+    it('con la marca, fuera de su cartera 404; una solicitud ya entregada, 409', async () => {
+      darMarca('usr-auxiliar');
+      const ajena = await abrir(AJENO);
+      expect((await registrar(ajena.id, auxiliar)).statusCode).toBe(404);
+
+      const mia = await abrir();
+      await ctx.app.inject({
+        method: 'POST', url: `/api/v1/solicitudes-documentacion/${mia.id}/cerrar`,
+        headers: { cookie: direccion }, payload: { estado: 'ENTREGADA' },
+      });
+      expect((await registrar(mia.id, auxiliar)).statusCode).toBe(409);
+      expect(ctx.contactos.contactos).toHaveLength(0);
+    });
+
+    it('/yo dice si la persona tiene la marca', async () => {
+      const antes = JSON.parse((await ctx.app.inject({ method: 'GET', url: '/api/v1/yo', headers: { cookie: auxiliar } })).body);
+      expect(antes.enviaRecordatorios).toBe(false);
+      darMarca('usr-auxiliar');
+      const despues = JSON.parse((await ctx.app.inject({ method: 'GET', url: '/api/v1/yo', headers: { cookie: auxiliar } })).body);
+      expect(despues.enviaRecordatorios).toBe(true);
+    });
+
+  });
+
   it('la vista por período respeta la cartera del usuario', async () => {
     await ctx.app.inject({
       method: 'POST', url: `/api/v1/clientes/${MIO}/solicitudes-documentacion`,
@@ -2316,6 +2396,27 @@ describe('usuarios (equipo)', () => {
       const alta = await darDeAlta({ ...altaValida, email: `editable-${randomUUID()}@effort.com.py`, ...payload });
       return JSON.parse(alta.body).usuario as { id: string };
     }
+
+    // «Manda recordatorios a clientes» (2026-12-02): solo dirección la prende o la apaga.
+    it('solo dirección prende o apaga la marca «Manda recordatorios a clientes», y queda en la bitácora', async () => {
+      const usuario = await usuarioDePrueba();
+
+      const intento = await ctx.app.inject({
+        method: 'PATCH', url: `/api/v1/usuarios/${usuario.id}`, headers: { cookie: responsable },
+        payload: { enviaRecordatorios: true },
+      });
+      expect(intento.statusCode).toBe(403);
+
+      const cambio = await ctx.app.inject({
+        method: 'PATCH', url: `/api/v1/usuarios/${usuario.id}`, headers: { cookie: direccion },
+        payload: { enviaRecordatorios: true },
+      });
+      expect(cambio.statusCode).toBe(200);
+      expect(JSON.parse(cambio.body).usuario.enviaRecordatorios).toBe(true);
+      const evento = ctx.bitacora.filas.filter((f) => f.accion === 'usuario.actualizado').at(-1);
+      expect(evento?.datosAntes).toMatchObject({ enviaRecordatorios: false });
+      expect(evento?.datosDespues).toMatchObject({ enviaRecordatorios: true });
+    });
 
     it('edita rol y estado', async () => {
       const usuario = await usuarioDePrueba();

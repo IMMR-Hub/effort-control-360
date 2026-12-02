@@ -455,7 +455,14 @@ agregá la entrada — el valor está en que siga creciendo.
     autor, nunca uno de la petición, y los destinatarios son siempre dirección;
     «Pedir No aplica», 2026-12-02, es una consulta así que además nombra el
     vencimiento: el colaborador lo pide, el vencimiento NO cambia hasta que
-    dirección lo aprueba con `vencimiento: editar`).
+    dirección lo aprueba con `vencimiento: editar`). **Cuarta excepción, por
+    PERSONA y no por rol (2026-12-02):** la marca «Manda recordatorios a
+    clientes» (`usuario.envia_recordatorios`, solo dirección la prende o apaga)
+    deja registrar UN tipo de contacto: el recordatorio por WhatsApp que esa
+    persona mandó (`POST /solicitudes-documentacion/:id/recordatorio-whatsapp`,
+    canal/dirección/origen/texto fijos, autor la sesión). No está en `MATRIZ`;
+    la cubren pruebas propias (sin la marca, 403). El sistema no envía nada:
+    el envío automático por WhatsApp espera la orden expresa de Daniel.
     Cambiar la propia contraseña y el propio segundo factor no pasan por la matriz
     (`/api/v1/mi/...`, solo tocan al usuario de la sesión). **Esto lo hace cumplir
     `rbac.test.ts` → «solo dirección puede hacer cambios», que recorre TODA la

@@ -63,6 +63,7 @@ export interface UsuarioFalso extends UsuarioConCredenciales {
   cargo?: string | null;
   ultimoAccesoEn?: Date | null;
   costoPorHora?: bigint | null;
+  enviaRecordatorios?: boolean;
 }
 
 function aListado(usuario: UsuarioFalso): UsuarioListado {
@@ -76,6 +77,7 @@ function aListado(usuario: UsuarioFalso): UsuarioListado {
     rol: usuario.rol,
     activo: usuario.activo,
     veTodosLosClientes: usuario.veTodosLosClientes,
+    enviaRecordatorios: usuario.enviaRecordatorios ?? false,
     ultimoAccesoEn: usuario.ultimoAccesoEn ?? null,
     // Mismo valor por defecto que la migración de producción (DISCREPANCIAS
     // 35) — pero solo cuando el test no dijo nada; un `null` explícito

@@ -70,6 +70,7 @@ const CAMPOS_LISTADO = {
   rol: true,
   activo: true,
   veTodosLosClientes: true,
+  enviaRecordatorios: true,
   ultimoAccesoEn: true,
   costoPorHora: true,
 } as const;

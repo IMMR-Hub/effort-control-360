@@ -21,6 +21,8 @@ export interface Usuario {
   readonly rol: Rol;
   readonly activo: boolean;
   readonly veTodosLosClientes: boolean;
+  /** «Manda recordatorios a clientes» (2026-12-02). Opcional: un servidor anterior no lo manda. */
+  readonly enviaRecordatorios?: boolean;
   /** ISO 8601 con hora, o `null` si nunca inició sesión. */
   readonly ultimoAccesoEn: string | null;
   /**
@@ -63,6 +65,8 @@ export interface EdicionDeUsuario {
   readonly rol?: Rol;
   readonly activo?: boolean;
   readonly veTodosLosClientes?: boolean;
+  /** «Manda recordatorios a clientes»: solo dirección la cambia (la ruta ya es solo suya). */
+  readonly enviaRecordatorios?: boolean;
   /** Guaraníes por hora, en texto. Ver DISCREPANCIAS 35. */
   readonly costoPorHora?: string;
   /** Si se manda, reemplaza la cartera entera. Si se omite, no se toca. */

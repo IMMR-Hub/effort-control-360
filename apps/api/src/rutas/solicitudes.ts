@@ -15,8 +15,8 @@ import { z } from 'zod';
 import { fechaIsoSchema, idSchema, periodoSchema } from '@effort/schema';
 
 import { ACCIONES, registrarEvento, registrarEventos } from '../bitacora.js';
-import { ErrorDeAplicacion, type Dependencias } from '../servidor.js';
-import { filtroDeClientes } from '../seguridad/rbac.js';
+import { ErrorDeAplicacion, exigirSesion, type Dependencias } from '../servidor.js';
+import { ErrorDeAutorizacion, filtroDeClientes, puede } from '../seguridad/rbac.js';
 import type { SolicitudAlmacenada } from '../puertos-dominio.js';
 import { autorizar, paramsCliente, paramsId } from './comun.js';
 
@@ -147,6 +147,79 @@ export async function registrarRutasDeSolicitudes(
     );
 
     return { abiertas: creadas.length, solicitudes: creadas.map(aSalida) };
+  });
+
+  /**
+   * Recordatorio por WhatsApp (2026-12-02, Daniel). Lo MANDA una persona desde su
+   * WhatsApp (el botón solo lo abre con el texto escrito); esta ruta deja
+   * constancia de que se mandó: un contacto WhatsApp saliente de la solicitud y
+   * un aviso más. El sistema no envía nada (REGLA 0-bis).
+   *
+   * Regla 12, cuarta excepción y por PERSONA, no por rol: la acepta dirección
+   * (`contacto: crear`) o quien tiene la marca «Manda recordatorios a clientes»
+   * (`usuario.enviaRecordatorios`), que solo dirección prende o apaga. Canal,
+   * dirección, origen y texto son fijos y el autor es la sesión: con la marca no
+   * se puede cargar ningún otro contacto ni cambiar nada más.
+   */
+  app.post('/api/v1/solicitudes-documentacion/:id/recordatorio-whatsapp', async (peticion, respuesta) => {
+    const sujeto = exigirSesion(peticion);
+    const { id } = paramsId.parse(peticion.params);
+
+    // El permiso antes que buscar nada: quien no puede, recibe 403 sin saber si existe.
+    const tieneLaMarca = async () => (await deps.usuarios.buscarListadoPorId(sujeto.usuarioId))?.enviaRecordatorios === true;
+    if (!sujeto.activo || !(puede(sujeto, 'contacto', 'crear') || (await tieneLaMarca()))) {
+      throw new ErrorDeAutorizacion('No tenés permiso para realizar esta acción.');
+    }
+
+    const solicitud = await deps.solicitudes.buscarPorId(id, filtroDeClientes(sujeto));
+    if (!solicitud) {
+      throw new ErrorDeAplicacion(404, 'Recurso inexistente.', 'no_encontrado');
+    }
+    if (ESTADOS_TERMINALES.has(solicitud.estado)) {
+      throw new ErrorDeAplicacion(409, 'Esta solicitud ya está cerrada: no hace falta recordarle nada.', 'ya_cerrada');
+    }
+
+    const ahora = deps.ahora();
+    const contacto = await deps.contactos.registrar({
+      clienteId: solicitud.clienteId,
+      periodo: solicitud.periodo,
+      solicitudId: solicitud.id,
+      canal: 'WHATSAPP',
+      direccion: 'SALIENTE',
+      origenContacto: 'MANUAL',
+      ocurridoEn: ahora,
+      registradoPorUsuarioId: sujeto.usuarioId,
+      huboRespuesta: false,
+      quienAtendio: null,
+      resumen: 'Recordatorio de documentación por WhatsApp',
+      evidenciaId: null,
+    });
+    const actualizada = await deps.solicitudes.registrarRecordatorioEnviado(
+      solicitud.id,
+      ahora,
+      solicitud.recordatoriosEnviados + 1,
+      false,
+    );
+
+    await registrarEvento(deps.bitacora, peticion.log, {
+      usuarioId: sujeto.usuarioId,
+      accion: ACCIONES.CONTACTO_REGISTRADO,
+      entidad: 'registro_contacto',
+      entidadId: contacto.id,
+      clienteId: solicitud.clienteId,
+      datosDespues: {
+        canal: 'WHATSAPP',
+        origen: 'recordatorio_whatsapp',
+        periodo: solicitud.periodo,
+        solicitudId: solicitud.id,
+        numeroDeRecordatorio: actualizada.recordatoriosEnviados,
+      },
+      ip: peticion.ip,
+      agenteUsuario: peticion.headers['user-agent'] ?? null,
+      peticionId: String(peticion.id),
+    });
+
+    return respuesta.code(201).send({ contacto, solicitud: aSalida(actualizada) });
   });
 
   /**

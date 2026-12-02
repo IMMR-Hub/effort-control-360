@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowUpRight,
   CalendarClock,
+  MessageCircle,
   MessageSquare,
   Phone,
   Send,
@@ -28,6 +29,8 @@ import {
   armarConstanciaDeGestion,
   crearCalendario,
   describirFiltro,
+  enlaceDeWhatsapp,
+  mensajeDeRecordatorio,
   fechaCivilAIso,
   fechaCivilDesdeIso,
   feriadosParaguay,
@@ -61,6 +64,7 @@ import { listarReglasDeNotificacion } from '../../api/reglasNotificacion.js';
 import {
   abrirSolicitudesDeTodos,
   listarSolicitudesPorPeriodo,
+  registrarRecordatorioPorWhatsapp,
   type SolicitudDocumentacion,
 } from '../../api/solicitudes.js';
 import { useSesion } from '../../contexts/SesionContext.js';
@@ -274,6 +278,16 @@ export default function SeguimientoDeClientes({
   const [formulario, setFormulario] = useState<FormularioDeContacto>(CONTACTO_VACIO);
   const { sesion } = useSesion();
   const puedeAbrir = ROLES_QUE_ABREN.has(sesion?.rol ?? '');
+  /**
+   * Botón de WhatsApp (2026-12-02): dirección y quien tenga la marca «Manda
+   * recordatorios a clientes» (hoy Ariana). El servidor lo vuelve a comprobar.
+   */
+  const puedeRecordar = sesion?.rol === 'direccion' || sesion?.enviaRecordatorios === true;
+  const columnas = puedeRecordar ? 8 : 7;
+  /** El recordatorio que se acaba de abrir en WhatsApp: falta saber si se mandó. */
+  const [recordando, setRecordando] = useState<FilaDeSeguimiento | null>(null);
+  const [registrandoRecordatorio, setRegistrandoRecordatorio] = useState(false);
+  const [errorDeRecordatorio, setErrorDeRecordatorio] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [abriendo, setAbriendo] = useState(false);
 
@@ -487,6 +501,34 @@ export default function SeguimientoDeClientes({
    * suyas: si no, quedaría a la vista el detalle de otro cliente. Con «Todos» no
    * se toca lo que ya estaba seleccionado.
    */
+  /**
+   * Abre WhatsApp (aplicación o web) con el recordatorio ya escrito. Lo envía la
+   * persona: el sistema no manda nada (REGLA 0-bis). Con teléfono en la ficha del
+   * cliente abre su chat; sin teléfono, WhatsApp pide elegir el contacto.
+   */
+  function abrirWhatsapp(fila: FilaDeSeguimiento) {
+    const nombre = fila.cliente?.nombre ?? fila.solicitud.clienteId;
+    const texto = mensajeDeRecordatorio({ cliente: nombre, periodo: fila.solicitud.periodo });
+    window.open(enlaceDeWhatsapp(fila.cliente?.telefono ?? null, texto), '_blank', 'noopener');
+    setErrorDeRecordatorio(null);
+    setRecordando(fila);
+  }
+
+  async function confirmarRecordatorio() {
+    if (!recordando) return;
+    setRegistrandoRecordatorio(true);
+    setErrorDeRecordatorio(null);
+    try {
+      await registrarRecordatorioPorWhatsapp(recordando.solicitud.id);
+      setRecordando(null);
+      setRecarga((n) => n + 1);
+    } catch (motivo) {
+      setErrorDeRecordatorio(motivo instanceof ErrorDeApi ? motivo.message : 'No se pudo registrar el recordatorio.');
+    } finally {
+      setRegistrandoRecordatorio(false);
+    }
+  }
+
   function cambiarFiltroDeCliente(nuevo: FiltroDeCliente) {
     setFiltroDeCliente(nuevo);
     if (nuevo !== TODOS_LOS_CLIENTES) setClienteSeleccionado(nuevo);
@@ -683,6 +725,7 @@ export default function SeguimientoDeClientes({
                 <Th>Último contacto</Th>
                 <Th numerica>Días sin respuesta</Th>
                 <Th>Próxima acción</Th>
+                {puedeRecordar && <Th>Recordar</Th>}
               </tr>
             </thead>
             <tbody>
@@ -727,16 +770,37 @@ export default function SeguimientoDeClientes({
                             </span>
                           )}
                         </span>
-                      ) : (
+                      ) : regla ? (
                         <span className="text-critico">Avisos agotados — decidir</span>
+                      ) : (
+                        // Sin regla no hay plazo ni avisos que calcular: decir
+                        // «agotados» con 0 avisos confundía (2026-12-02).
+                        <span>Sin regla de recordatorios</span>
                       )}
                     </Td>
+                    {puedeRecordar && (
+                      <Td>
+                        {fila.solicitud.estado !== 'ENTREGADA' && fila.solicitud.estado !== 'CERRADA_MANUALMENTE' && (
+                          <Boton
+                            variante="fantasma"
+                            icono={MessageCircle}
+                            aria-label={`WhatsApp a ${fila.cliente?.nombre ?? fila.solicitud.clienteId}`}
+                            onClick={(e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              abrirWhatsapp(fila);
+                            }}
+                          >
+                            WhatsApp
+                          </Boton>
+                        )}
+                      </Td>
+                    )}
                   </tr>
                 );
               })}
               {filas.length > 0 && filasVisibles.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-tinta-tenue">
+                  <td colSpan={columnas} className="px-4 py-8 text-center text-sm text-tinta-tenue">
                     {terminacion === TODAS_LAS_TERMINACIONES
                       ? 'Este cliente no tiene el seguimiento abierto para este período.'
                       : 'Ningún cliente con estos filtros tiene el seguimiento abierto para este período.'}
@@ -745,7 +809,7 @@ export default function SeguimientoDeClientes({
               )}
               {filas.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-tinta-tenue">
+                  <td colSpan={columnas} className="px-4 py-8 text-center text-sm text-tinta-tenue">
                     <p>Todavía no se abrió el seguimiento de ningún cliente para este período.</p>
                     <p className="mt-1 text-xs">
                       El seguimiento de un período no se abre solo: marca desde cuándo corre el
@@ -989,6 +1053,38 @@ export default function SeguimientoDeClientes({
             )}
           </Tarjeta>
         </div>
+
+      {recordando && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/30 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Recordatorio a ${recordando.cliente?.nombre ?? recordando.solicitud.clienteId}`}
+            className="w-full max-w-md rounded border border-borde-fuerte bg-superficie p-5 shadow-lg"
+          >
+            <h2 className="text-base font-semibold">
+              ¿Mandaste el recordatorio a {recordando.cliente?.nombre ?? recordando.solicitud.clienteId}?
+            </h2>
+            <p className="mt-2 text-sm text-tinta-suave">
+              Se abrió WhatsApp con el mensaje escrito. Si lo enviaste, queda registrado como aviso por WhatsApp, con
+              tu nombre y la hora. Si no, no se registra nada.
+            </p>
+            {errorDeRecordatorio && (
+              <p className="mt-3 text-sm text-critico" role="alert">
+                {errorDeRecordatorio}
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <Boton variante="secundario" onClick={() => setRecordando(null)} disabled={registrandoRecordatorio}>
+                No lo mandé
+              </Boton>
+              <Boton variante="primario" onClick={() => void confirmarRecordatorio()} disabled={registrandoRecordatorio}>
+                {registrandoRecordatorio ? 'Guardando…' : 'Sí, lo mandé'}
+              </Boton>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

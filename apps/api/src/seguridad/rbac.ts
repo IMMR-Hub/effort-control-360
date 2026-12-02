@@ -127,6 +127,11 @@ export const MATRIZ: MatrizDePermisos = Object.freeze({
    *    consulta de este tipo que nombra un vencimiento: pedirlo no cambia el
    *    vencimiento; lo cambia dirección al aprobarlo (`vencimiento: editar`).
    *
+   * Y una por PERSONA, fuera de esta matriz (2026-12-02): la marca «Manda
+   * recordatorios a clientes» (`usuario.enviaRecordatorios`, solo dirección la
+   * cambia) deja registrar el recordatorio por WhatsApp que esa persona mandó.
+   * Ver `rutas/solicitudes.ts` y `CLAUDE.md`, regla 12.
+   *
    * Cambiar su propia contraseña y su segundo factor no pasa por esta matriz:
    * son rutas de la propia cuenta (`/api/v1/mi/...`) que solo tocan al usuario
    * de la sesión.

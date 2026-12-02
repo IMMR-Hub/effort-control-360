@@ -65,6 +65,10 @@ model Usuario {
 
   veTodosLosClientes Boolean @default(false) @map("ve_todos_los_clientes")
 
+  /// «Manda recordatorios a clientes» (2026-12-02): puede registrar que mandó un
+  /// recordatorio de documentación por WhatsApp. Solo dirección la prende o apaga.
+  enviaRecordatorios Boolean @default(false) @map("envia_recordatorios")
+
   /// Guaraníes por hora, para el costo por cliente de la planilla de horas
   /// (tarea 144/156). Valor nominal por defecto; dirección lo edita desde
   /// Equipo. Sensible: mismo criterio de "solo dirección" que el resto de

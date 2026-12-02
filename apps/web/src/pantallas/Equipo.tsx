@@ -48,6 +48,7 @@ interface FormularioUsuario {
   cargo: string;
   rol: Rol;
   veTodosLosClientes: boolean;
+  enviaRecordatorios: boolean;
   activo: boolean;
   contrasenaInicial: string;
   clientesAsignados: string[];
@@ -67,6 +68,7 @@ function formularioVacio(): FormularioUsuario {
     cargo: '',
     rol: 'auxiliar',
     veTodosLosClientes: false,
+    enviaRecordatorios: false,
     activo: true,
     contrasenaInicial: '',
     clientesAsignados: [],
@@ -83,6 +85,7 @@ function aFormulario(usuario: Usuario): FormularioUsuario {
     cargo: usuario.cargo ?? '',
     rol: usuario.rol,
     veTodosLosClientes: usuario.veTodosLosClientes,
+    enviaRecordatorios: usuario.enviaRecordatorios ?? false,
     activo: usuario.activo,
     contrasenaInicial: '',
     clientesAsignados: [],
@@ -228,6 +231,7 @@ export default function Equipo() {
           rol: formulario.rol,
           activo: formulario.activo,
           veTodosLosClientes: formulario.veTodosLosClientes,
+          enviaRecordatorios: formulario.enviaRecordatorios,
           costoPorHora: formulario.costoPorHora.trim(),
           clientesAsignados: cartera,
         });
@@ -464,6 +468,18 @@ export default function Equipo() {
                     onChange={(e) => setFormulario({ ...formulario, activo: e.target.checked })}
                   />
                   Usuario activo
+                </label>
+              )}
+              {edicion && (
+                // 2026-12-02 (Daniel): solo dirección da o quita esta marca. Deja
+                // registrar los recordatorios por WhatsApp en Seguimiento → Clientes.
+                <label className="flex items-center gap-2 self-end pb-2 text-sm text-tinta-suave">
+                  <input
+                    type="checkbox"
+                    checked={formulario.enviaRecordatorios}
+                    onChange={(e) => setFormulario({ ...formulario, enviaRecordatorios: e.target.checked })}
+                  />
+                  Manda recordatorios a clientes (WhatsApp)
                 </label>
               )}
             </div>

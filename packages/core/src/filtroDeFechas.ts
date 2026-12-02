@@ -113,7 +113,8 @@ export function periodosDelRango(rango: RangoDeFechas): string[] {
   return periodos.slice(-MAXIMO_DE_PERIODOS);
 }
 
-const MESES = [
+/** Nombres de los meses en minúscula, de enero a diciembre. Exportado para el recordatorio por WhatsApp. */
+export const NOMBRES_DE_MESES: readonly string[] = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];
@@ -130,7 +131,7 @@ export function describirFiltro(filtro: FiltroDeFechas): string {
       return 'todas las fechas';
     case 'mes': {
       const [anio, mes] = filtro.periodo.split('-').map(Number) as [number, number];
-      return `${MESES[mes - 1]} de ${anio}`;
+      return `${NOMBRES_DE_MESES[mes - 1]} de ${anio}`;
     }
     case 'dia':
       return `el ${fechaLegible(filtro.fecha)}`;

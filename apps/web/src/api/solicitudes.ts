@@ -48,6 +48,16 @@ export function abrirSolicitudesDeTodos(datos: {
   return peticion('POST', '/api/v1/solicitudes-documentacion/abrir-todas', datos);
 }
 
+/**
+ * Deja constancia de que se mandó un recordatorio por WhatsApp (lo envía la
+ * persona desde su WhatsApp; el sistema no manda nada). Suma un aviso.
+ */
+export function registrarRecordatorioPorWhatsapp(
+  solicitudId: string,
+): Promise<{ solicitud: SolicitudDocumentacion }> {
+  return peticion('POST', `/api/v1/solicitudes-documentacion/${encodeURIComponent(solicitudId)}/recordatorio-whatsapp`);
+}
+
 export function cerrarSolicitud(
   id: string,
   estado: 'ENTREGADA' | 'CERRADA_MANUALMENTE',

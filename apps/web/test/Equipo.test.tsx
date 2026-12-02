@@ -225,6 +225,26 @@ describe('pantalla de equipo', () => {
     expect(cuerpo.costoPorHora).toBe('350000');
   });
 
+  // 2026-12-02 (Daniel): solo dirección da o quita la marca de los recordatorios por WhatsApp.
+  it('la marca «Manda recordatorios a clientes» se manda en la actualización', async () => {
+    await montar();
+    await screen.findByText('Aracely Gómez');
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar Aracely Gómez' }));
+    const marca = screen.getByLabelText('Manda recordatorios a clientes (WhatsApp)');
+    expect(marca).not.toBeChecked();
+    await usuario.click(marca);
+
+    mock.mockDeRuta('PATCH /api/v1/usuarios/usr-aracely', () =>
+      respuestaJson({ usuario: { ...ARACELY, enviaRecordatorios: true } }),
+    );
+    await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => expect(mock.llamadasA('PATCH /api/v1/usuarios/usr-aracely')).toHaveLength(1));
+    const [, opciones] = mock.llamadasA('PATCH /api/v1/usuarios/usr-aracely')[0]!;
+    expect(JSON.parse(String(opciones?.body)).enviaRecordatorios).toBe(true);
+  });
+
   it('marcar "Ve toda la cartera" oculta la lista de clientes', async () => {
     await montar();
     await screen.findByText('Aracely Gómez');

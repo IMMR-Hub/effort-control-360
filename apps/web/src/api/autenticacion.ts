@@ -60,6 +60,11 @@ export interface SesionActual {
   readonly veTodosLosClientes: boolean;
   readonly cantidadDeClientesAsignados: number;
   /**
+   * «Manda recordatorios a clientes» (2026-12-02): ve el botón de WhatsApp en
+   * Seguimiento → Clientes. Opcional: un servidor anterior no lo manda.
+   */
+  readonly enviaRecordatorios?: boolean;
+  /**
    * Con esto en `true` la sesión existe pero el servidor rechaza todo lo demás
    * hasta que la persona cambie su contraseña. Hay que mandarla a esa pantalla,
    * no al panel.

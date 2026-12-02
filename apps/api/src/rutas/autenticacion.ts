@@ -265,12 +265,18 @@ export async function registrarRutasDeAutenticacion(
     const debeCambiarContrasena =
       peticion.debeCambiarContrasena ?? (await deps.usuarios.buscarPorId(sujeto.usuarioId))?.debeCambiarContrasena ?? false;
 
+    // «Manda recordatorios a clientes» (2026-12-02): la pantalla muestra el botón
+    // de WhatsApp. Solo dirección lo necesita saber de otros; acá, de uno mismo.
+    const enviaRecordatorios =
+      (await deps.usuarios.buscarListadoPorId(sujeto.usuarioId))?.enviaRecordatorios ?? false;
+
     return {
       usuarioId: sujeto.usuarioId,
       rol: sujeto.rol,
       veTodosLosClientes: sujeto.veTodosLosClientes,
       cantidadDeClientesAsignados: sujeto.clientesAsignados.length,
       debeCambiarContrasena,
+      enviaRecordatorios,
     };
   });
 }

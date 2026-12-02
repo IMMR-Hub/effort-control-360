@@ -494,7 +494,8 @@ def _armar_manual():
         ["<b>Responsable</b> (Analía, Ara, Ari, Sandra, Bea, Pedro)", "Solo los clientes de su cartera.",
          "Solo tres cosas: cargar <b>sus propias horas</b>, apretar <b>«Actualizar ahora»</b> (en Faltantes), que "
          "trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección (entre ellas, "
-         "<b>«Pedir No aplica»</b> en Vencimientos). Todo lo demás es de lectura. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
+         "<b>«Pedir No aplica»</b> en Vencimientos). Todo lo demás es de lectura. Quien tenga la marca «Manda recordatorios a clientes» también registra los "
+         "recordatorios por WhatsApp que manda. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
          "notas internas de dirección. Puede contestar en sus consultas mientras están abiertas o en curso."],
     ], [4.4, 4.4, 8.6]))
     h.append(Spacer(1, 6))
@@ -667,10 +668,16 @@ def _armar_manual():
     h.append(P("Qué podés hacer", "h2"))
     h += puntos(["Dirección abre el seguimiento del mes y registra los contactos («Registrar contacto»: vía, quién "
                  "inició, cuándo, quién atendió, si respondió y qué se habló).",
+                 "<b>«WhatsApp»</b> (dirección y quien tenga la marca «Manda recordatorios a clientes»): en cada "
+                 "cliente que no entregó abre WhatsApp con el recordatorio ya escrito. Lo mandás vos desde tu "
+                 "WhatsApp; si el cliente tiene teléfono en su ficha se abre su chat, si no, elegís el contacto. Al "
+                 "volver, «Sí, lo mandé» lo registra como aviso por WhatsApp con tu nombre y la hora; «No lo mandé» "
+                 "no registra nada.",
                  "La prioridad y el recordatorio de cada pedido a un cliente se cambian desde «Pendientes»."])
     h.append(Spacer(1, 4))
-    h.append(recuadro([P("Los recordatorios automáticos a clientes están apagados por ahora: los contactos se "
-                         "registran a mano.")]))
+    h.append(recuadro([P("El sistema no manda ningún mensaje solo: los recordatorios los envía una persona. El envío "
+                         "automático por WhatsApp se activará cuando estén cargados los teléfonos y lo autorice "
+                         "Daniel.")]))
     h.append(PageBreak())
 
     seccion_pantalla(h, "Clientes", "p03-clientes.png",
@@ -812,7 +819,9 @@ def _armar_manual():
     seccion_pantalla(h, "Equipo", "p13-equipo.png",
         "Usuarios, roles y la cartera de cada uno.",
         ["Tabla: «Nombre», «Correo», «Cargo», «Rol», «Cartera» (completa o acotada) y «Estado»."],
-        ["Dirección: «Nuevo usuario» y «Editar» (rol, cartera asignada, «Usuario activo», costo por hora)."],
+        ["Dirección: «Nuevo usuario» y «Editar» (rol, cartera asignada, «Usuario activo», costo por hora y "
+         "«Manda recordatorios a clientes (WhatsApp)», que deja usar el botón de WhatsApp de Seguimiento; solo "
+         "dirección la da o la quita)."],
         None)
 
     seccion_pantalla(h, "Reglas", "p14-reglas.png",

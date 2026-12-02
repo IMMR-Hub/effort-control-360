@@ -698,6 +698,17 @@ describeSiHayBase('repositorios contra PostgreSQL real', () => {
 
   /* --- Bitácora de eventos: inmutabilidad real ---------------------------- */
 
+  // «Manda recordatorios a clientes» (2026-12-02): falsa al crearse; dirección la prende.
+  it('la marca «Manda recordatorios a clientes» arranca apagada y se puede prender', async () => {
+    expect((await usuarios.buscarListadoPorId(idAuxiliar))?.enviaRecordatorios).toBe(false);
+
+    const actualizado = await usuarios.actualizar(idAuxiliar, { enviaRecordatorios: true }, idDireccion);
+
+    expect(actualizado.enviaRecordatorios).toBe(true);
+    expect((await usuarios.buscarListadoPorId(idAuxiliar))?.enviaRecordatorios).toBe(true);
+    await usuarios.actualizar(idAuxiliar, { enviaRecordatorios: false }, idDireccion);
+  });
+
   describe('registro de eventos', () => {
     it('registra varias entradas en una sola escritura', async () => {
       await bitacora.registrarVarias(
