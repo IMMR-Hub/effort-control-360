@@ -258,8 +258,11 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     orden expresa de Daniel («Yo daré la orden para iniciar eso»). De paso: sin regla de «Entrega de documentación»,
     «Próxima acción» dice «Sin regla de recordatorios» en vez de «Avisos agotados — decidir» con 0 avisos. Spec
     `docs/superpowers/specs/2026-12-02-recordatorio-por-whatsapp-design.md`. Pruebas: API 648/648, integración de
-    repositorios 58/58 contra la base, web 385/385, core 263/263. **Falta (por eso `[ ]`):** publicar (migración con
-    respaldo, nadie conectado); que dirección le prenda a Ariana la marca y «Ve toda la cartera» (hoy ve 15 de 88);
+    repositorios 58/58 contra la base, web 385/385, core 263/263. **Publicado el 2026-12-02 (`c8300ac`):** respaldo
+    `respaldos/respaldo-2026-12-02T19-46-08.json` (128.758 filas) → migración (12 usuarios y 519 vencimientos antes y
+    después) → push → despliegue confirmado; visto en producción con la sesión de Daniel: «WhatsApp» en los 88
+    clientes sin entregar, «Sin regla de recordatorios» y la casilla en Equipo → Editar (no se guardó nada). **Falta
+    (por eso `[ ]`):** que dirección le prenda a Ariana la marca y «Ve toda la cartera» (hoy ve 15 de 88);
     cargar los teléfonos de los clientes; verlo en pantalla con Ariana.
   - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
