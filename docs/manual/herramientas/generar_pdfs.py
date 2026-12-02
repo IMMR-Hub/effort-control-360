@@ -518,6 +518,10 @@ def _armar_manual():
         "<b>«Mostrar»</b> (fechas): «Todas las fechas», «Por mes», «Fecha exacta», «Desde – hasta», «Últimos 15 / "
         "30 / 60 / 90 días». Según lo que elijas aparece el campo «Mes», «Fecha» o «Desde» y «Hasta».",
         "<b>«Cliente»</b>: «Todos los clientes» o uno solo. Solo muestra clientes activos de tu cartera.",
+        "<b>«Colaborador»</b> (solo dirección): «Todo el equipo» o una persona, para ver de una vez todos los "
+        "clientes de su cartera. Está en Panel, Seguimiento, Documentos / IVA, Vencimientos, Faltantes, Balances, "
+        "Liquidaciones y Alertas. Si el cliente elegido no es de esa persona, «Cliente» vuelve a «Todos los "
+        "clientes». El Excel dice qué colaborador estaba elegido.",
         "En <b>Clientes</b> hay además un buscador: <b>«Buscar por nombre, código o RUC»</b> (no importan mayúsculas "
         "ni tildes).",
         "En <b>Vencimientos</b>, <b>«Nivel de alerta»</b>: Todos, Vencidos, Próximos (15 días o menos), Solo "
@@ -552,13 +556,15 @@ def _armar_manual():
             "período.",
             "<b>«Pendientes de seguimiento»</b>: todo lo que sigue abierto en Seguimiento (pedidos del equipo y "
             "pedidos de documentación a clientes), con cuántos son críticos y cuántos tienen el recordatorio "
-            "vencido. Si hay alguno crítico, la tarjeta se marca en rojo. Te lleva a Seguimiento → Pendientes.",
+            "vencido. Si hay alguno crítico, la tarjeta se marca en rojo. Cuenta solo lo del cliente y el "
+            "colaborador elegidos arriba, y te lleva a Seguimiento → Pendientes con esos mismos filtros.",
             "<b>«Presentadas con atraso»</b>: cuántas presentaciones salieron tarde y cuántos días suman.",
             "<b>«Alertas más urgentes»</b> y <b>«Vencimientos más urgentes»</b>: las 5 más cercanas a hoy.",
         ],
         ["Tocá cualquier tarjeta para ir al detalle (por ejemplo, «Vencimientos vencidos» abre Vencimientos ya "
          "filtrado en «Vencidos»).",
-         "Elegí un cliente en «Cliente» para ver el resumen de uno solo."],
+         "Elegí un cliente en «Cliente» para ver el resumen de uno solo. Si sos de dirección, elegí una persona "
+         "en «Colaborador» para ver el resumen de toda su cartera; las tarjetas llevan los dos filtros a su pantalla."],
         "Empezá el día por acá: si «Vencimientos vencidos» o «Alertas críticas» no están en cero, ahí está lo urgente.")
 
     seccion_pantalla(h, "Seguimiento", "p02-seguimiento.png",
@@ -573,7 +579,7 @@ def _armar_manual():
             "Columnas: «Tipo» (Equipo o Cliente), «Prioridad», «De quién», «Asunto», «Recordar el», «Estado» y "
             "«Antigüedad». Una fila con el recordatorio de hoy o de antes se resalta y dice <b>«Vencido»</b>.",
             "Arriba, el resumen: cuántos abiertos, cuántos críticos y cuántos con el recordatorio vencido. Filtros: "
-            "«Colaborador» (solo dirección), «Tipo» y «Prioridad».",
+            "«Cliente», «Colaborador» (solo dirección), «Tipo» y «Prioridad».",
         ],
         ["Dirección, en cada fila: <b>«Tildar»</b> (hecho), <b>«Reagendar»</b>, <b>«Cancelar»</b>, <b>«Derivar»</b> y "
          "<b>«Derivar a soporte»</b> en los pedidos del equipo; <b>«Cambiar prioridad»</b>, «Reagendar» y «Cerrar» en "
@@ -789,7 +795,10 @@ def _armar_manual():
             "«Cargar horas»: «Día» (no deja días futuros), «Cliente» (o «Tiempo interno (sin cliente)»), «Horas» (acepta "
             "coma: 2,5) y «Qué hiciste (opcional)». Botón «Guardar horas».",
             "«Mis horas»: lo que cargaste en el período, con «Corregir».",
-            "Dirección ve además el «Resumen del equipo», solo con totales por cliente y por persona.",
+            "Dirección ve además el «Resumen del equipo», solo con totales del período por cliente y por persona: "
+            "«Horas del equipo», «Costo del equipo», «Colaboradores con horas» y «Clientes con horas». Con "
+            "«Colaborador» se ve el resumen de una sola persona. El costo sale del valor por hora de cada persona, "
+            "que se carga en Equipo y solo ve dirección.",
         ],
         ["Un solo registro por cliente y día: si cargás de nuevo el mismo día y cliente, se corrige el anterior."],
         "Las horas se autoreportan: el sistema no las adivina por la actividad en pantalla.")
@@ -809,7 +818,8 @@ def _armar_manual():
 
     seccion_pantalla(h, "Eventos (solo dirección)", "p15-eventos.png",
         "Auditoría: quién hizo cada cambio y cuándo, con el valor de antes y el de después.",
-        ["Filtros por entidad, usuario, cliente y fechas. Trae 50 eventos por vez («Cargar más»)."],
+        ["Filtros por «Entidad», «Colaborador (quién lo hizo)», cliente y fechas. Trae 50 eventos por vez "
+         "(«Cargar más»)."],
         [],
         None)
 

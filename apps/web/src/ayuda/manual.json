@@ -103,6 +103,7 @@
      "items": [
       "<b>«Mostrar»</b> (fechas): «Todas las fechas», «Por mes», «Fecha exacta», «Desde – hasta», «Últimos 15 / 30 / 60 / 90 días». Según lo que elijas aparece el campo «Mes», «Fecha» o «Desde» y «Hasta».",
       "<b>«Cliente»</b>: «Todos los clientes» o uno solo. Solo muestra clientes activos de tu cartera.",
+      "<b>«Colaborador»</b> (solo dirección): «Todo el equipo» o una persona, para ver de una vez todos los clientes de su cartera. Está en Panel, Seguimiento, Documentos / IVA, Vencimientos, Faltantes, Balances, Liquidaciones y Alertas. Si el cliente elegido no es de esa persona, «Cliente» vuelve a «Todos los clientes». El Excel dice qué colaborador estaba elegido.",
       "En <b>Clientes</b> hay además un buscador: <b>«Buscar por nombre, código o RUC»</b> (no importan mayúsculas ni tildes).",
       "En <b>Vencimientos</b>, <b>«Nivel de alerta»</b>: Todos, Vencidos, Próximos (15 días o menos), Solo críticos, Solo altos, Medios, Informativos, Sin alerta."
      ]
@@ -194,7 +195,7 @@
      "items": [
       "<b>«Clientes activos»</b>, <b>«Vencimientos vencidos»</b>, <b>«Vencimientos próximos»</b> (vencen en 15 días o menos) y <b>«Alertas críticas»</b> (críticas o altas: vencen en 7 días o menos, o ya vencieron).",
       "<b>«Documentación pendiente»</b>, <b>«Balances sin aprobar»</b> y <b>«Liquidaciones sin enviar»</b>, del período.",
-      "<b>«Pendientes de seguimiento»</b>: todo lo que sigue abierto en Seguimiento (pedidos del equipo y pedidos de documentación a clientes), con cuántos son críticos y cuántos tienen el recordatorio vencido. Si hay alguno crítico, la tarjeta se marca en rojo. Te lleva a Seguimiento → Pendientes.",
+      "<b>«Pendientes de seguimiento»</b>: todo lo que sigue abierto en Seguimiento (pedidos del equipo y pedidos de documentación a clientes), con cuántos son críticos y cuántos tienen el recordatorio vencido. Si hay alguno crítico, la tarjeta se marca en rojo. Cuenta solo lo del cliente y el colaborador elegidos arriba, y te lleva a Seguimiento → Pendientes con esos mismos filtros.",
       "<b>«Presentadas con atraso»</b>: cuántas presentaciones salieron tarde y cuántos días suman.",
       "<b>«Alertas más urgentes»</b> y <b>«Vencimientos más urgentes»</b>: las 5 más cercanas a hoy."
      ]
@@ -207,7 +208,7 @@
      "tipo": "puntos",
      "items": [
       "Tocá cualquier tarjeta para ir al detalle (por ejemplo, «Vencimientos vencidos» abre Vencimientos ya filtrado en «Vencidos»).",
-      "Elegí un cliente en «Cliente» para ver el resumen de uno solo."
+      "Elegí un cliente en «Cliente» para ver el resumen de uno solo. Si sos de dirección, elegí una persona en «Colaborador» para ver el resumen de toda su cartera; las tarjetas llevan los dos filtros a su pantalla."
      ]
     },
     {
@@ -245,7 +246,7 @@
      "items": [
       "<b>«Pendientes»</b>: todo lo abierto en una sola lista, de lo más urgente a lo menos: primero la prioridad (Crítica, Alta, Media, Baja), después lo que tiene el recordatorio vencido, después lo más viejo.",
       "Columnas: «Tipo» (Equipo o Cliente), «Prioridad», «De quién», «Asunto», «Recordar el», «Estado» y «Antigüedad». Una fila con el recordatorio de hoy o de antes se resalta y dice <b>«Vencido»</b>.",
-      "Arriba, el resumen: cuántos abiertos, cuántos críticos y cuántos con el recordatorio vencido. Filtros: «Colaborador» (solo dirección), «Tipo» y «Prioridad»."
+      "Arriba, el resumen: cuántos abiertos, cuántos críticos y cuántos con el recordatorio vencido. Filtros: «Cliente», «Colaborador» (solo dirección), «Tipo» y «Prioridad»."
      ]
     },
     {
@@ -864,7 +865,7 @@
      "items": [
       "«Cargar horas»: «Día» (no deja días futuros), «Cliente» (o «Tiempo interno (sin cliente)»), «Horas» (acepta coma: 2,5) y «Qué hiciste (opcional)». Botón «Guardar horas».",
       "«Mis horas»: lo que cargaste en el período, con «Corregir».",
-      "Dirección ve además el «Resumen del equipo», solo con totales por cliente y por persona."
+      "Dirección ve además el «Resumen del equipo», solo con totales del período por cliente y por persona: «Horas del equipo», «Costo del equipo», «Colaboradores con horas» y «Clientes con horas». Con «Colaborador» se ve el resumen de una sola persona. El costo sale del valor por hora de cada persona, que se carga en Equipo y solo ve dirección."
      ]
     },
     {
@@ -993,7 +994,7 @@
     {
      "tipo": "puntos",
      "items": [
-      "Filtros por entidad, usuario, cliente y fechas. Trae 50 eventos por vez («Cargar más»)."
+      "Filtros por «Entidad», «Colaborador (quién lo hizo)», cliente y fechas. Trae 50 eventos por vez («Cargar más»)."
      ]
     }
    ],
