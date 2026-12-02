@@ -460,6 +460,24 @@ describeSiHayBase('repositorios de negocio contra PostgreSQL real', () => {
       expect(reintento.estado).toBe('ENTREGADA');
     });
 
+    it('abrir varias de una vez saltea las ya abiertas sin tocarlas y devuelve solo las nuevas', async () => {
+      const previa = await solicitudes.registrar({
+        clienteId: mio, periodo: '2026-08', cuentaDesde: new Date('2026-09-01'), reglaId: null,
+      });
+      await solicitudes.cerrar(previa.id, 'ENTREGADA', usuario);
+
+      const creadas = await solicitudes.registrarVarias([
+        { clienteId: mio, periodo: '2026-08', cuentaDesde: new Date('2026-09-01'), reglaId: null },
+        { clienteId: ajeno, periodo: '2026-08', cuentaDesde: new Date('2026-09-01'), reglaId: null },
+      ]);
+
+      expect(creadas.map((sol) => sol.clienteId)).toEqual([ajeno]);
+      expect(creadas[0]!.estado).toBe('ABIERTA');
+      const delPeriodo = (await solicitudes.listarPorPeriodo('2026-08', null));
+      expect(delPeriodo).toHaveLength(2);
+      expect(delPeriodo.find((sol) => sol.clienteId === mio)!.estado).toBe('ENTREGADA');
+    });
+
     it('la vista por período no incluye solicitudes de clientes fuera de la cartera', async () => {
       await solicitudes.registrar({
         clienteId: mio, periodo: '2026-07', cuentaDesde: new Date('2026-08-01'), reglaId: null,

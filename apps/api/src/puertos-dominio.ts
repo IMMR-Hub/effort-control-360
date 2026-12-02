@@ -520,6 +520,12 @@ export interface RepositorioDeSolicitudes {
    * devuelve tal cual — abrir el seguimiento dos veces no es un error.
    */
   registrar(datos: AltaDeSolicitud): Promise<SolicitudAlmacenada>;
+  /**
+   * Abre el seguimiento de muchos clientes en UNA escritura. Los (cliente,
+   * período) que ya estaban abiertos se saltean sin tocarlos; devuelve solo
+   * las solicitudes creadas ahora.
+   */
+  registrarVarias(datos: readonly AltaDeSolicitud[]): Promise<SolicitudAlmacenada[]>;
   /** Cierra manualmente: entregó, o se decidió no seguir insistiendo. */
   cerrar(
     id: string,

@@ -556,6 +556,10 @@ export class BitacoraFalsa implements RepositorioDeBitacora {
     this.filas.push({ ...fila, id: randomUUID(), ocurridoEn: new Date() });
   }
 
+  async registrarVarias(filas: readonly FilaDeBitacora[]): Promise<void> {
+    for (const fila of filas) await this.registrar(fila);
+  }
+
   accionesRegistradas(): string[] {
     return this.filas.map((fila) => fila.accion);
   }
@@ -584,6 +588,10 @@ export class BitacoraFalsa implements RepositorioDeBitacora {
 /** Bitácora que siempre falla, para comprobar que su fallo no tumba la operación. */
 export class BitacoraRota implements RepositorioDeBitacora {
   async registrar(): Promise<void> {
+    throw new Error('base de datos caída');
+  }
+
+  async registrarVarias(): Promise<void> {
     throw new Error('base de datos caída');
   }
 }

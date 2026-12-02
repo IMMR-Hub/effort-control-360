@@ -699,6 +699,26 @@ describeSiHayBase('repositorios contra PostgreSQL real', () => {
   /* --- Bitácora de eventos: inmutabilidad real ---------------------------- */
 
   describe('registro de eventos', () => {
+    it('registra varias entradas en una sola escritura', async () => {
+      await bitacora.registrarVarias(
+        ['a', 'b'].map((sufijo) =>
+          prepararEntrada({
+            usuarioId: idDireccion,
+            accion: 'solicitud.registrada.lote',
+            entidad: 'solicitud_documentacion',
+            entidadId: `sol-${sufijo}`,
+            clienteId: idClienteAsignado,
+            datosDespues: { periodo: '2026-08' },
+          }),
+        ),
+      );
+
+      const filas = await entorno.prisma.eventLog.findMany({
+        where: { accion: 'solicitud.registrada.lote' },
+      });
+      expect(filas.map((f) => f.entidadId).sort()).toEqual(['sol-a', 'sol-b']);
+    });
+
     it('escribe una entrada saneada', async () => {
       await bitacora.registrar(
         prepararEntrada({

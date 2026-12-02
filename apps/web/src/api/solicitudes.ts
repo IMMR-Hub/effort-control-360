@@ -36,6 +36,18 @@ export function abrirSolicitud(
   return peticion('POST', `/api/v1/clientes/${clienteId}/solicitudes-documentacion`, datos);
 }
 
+/**
+ * Abre el seguimiento del período para todos los clientes activos de la cartera,
+ * en UN pedido (antes era uno por cliente y con 88 tardaba dos minutos).
+ */
+export function abrirSolicitudesDeTodos(datos: {
+  periodo: string;
+  cuentaDesde: string;
+  reglaId?: string | null;
+}): Promise<{ abiertas: number; solicitudes: SolicitudDocumentacion[] }> {
+  return peticion('POST', '/api/v1/solicitudes-documentacion/abrir-todas', datos);
+}
+
 export function cerrarSolicitud(
   id: string,
   estado: 'ENTREGADA' | 'CERRADA_MANUALMENTE',

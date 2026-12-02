@@ -90,6 +90,12 @@ export interface FiltroDeEventos {
 export interface RepositorioDeBitacora {
   registrar(fila: FilaDeBitacora): Promise<void>;
   /**
+   * Varias filas en UNA escritura. Para las acciones que tocan muchos clientes
+   * a la vez («Abrir el seguimiento de 88 clientes»): una fila por cliente,
+   * como si se hubiera hecho de a uno, pero sin un viaje a la base por cada una.
+   */
+  registrarVarias(filas: readonly FilaDeBitacora[]): Promise<void>;
+  /**
    * Consulta filtrable del historial, la más reciente primero.
    *
    * `cartera` aplica el mismo alcance que el resto del sistema: `null` no
@@ -127,6 +133,28 @@ export async function registrarEvento(
         accion: entrada.accion,
         entidad: entrada.entidad,
         entidadId: entrada.entidadId,
+        causa: error instanceof Error ? error.message : 'desconocida',
+      },
+      'No se pudo escribir en la bitácora de eventos.',
+    );
+  }
+}
+
+/** Como `registrarEvento`, para muchas entradas a la vez y con el mismo criterio ante un fallo. */
+export async function registrarEventos(
+  repositorio: RepositorioDeBitacora,
+  registrador: RegistradorDeErrores,
+  entradas: readonly EntradaDeBitacora[],
+): Promise<void> {
+  if (entradas.length === 0) return;
+  try {
+    await repositorio.registrarVarias(entradas.map(prepararEntrada));
+  } catch (error) {
+    registrador.error(
+      {
+        accion: entradas[0]!.accion,
+        entidad: entradas[0]!.entidad,
+        cantidad: entradas.length,
         causa: error instanceof Error ? error.message : 'desconocida',
       },
       'No se pudo escribir en la bitácora de eventos.',

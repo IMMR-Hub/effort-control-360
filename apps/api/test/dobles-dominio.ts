@@ -539,6 +539,17 @@ export class SolicitudesFalsas implements RepositorioDeSolicitudes {
     return sol;
   }
 
+  async registrarVarias(datos: readonly AltaDeSolicitud[]): Promise<SolicitudAlmacenada[]> {
+    const creadas: SolicitudAlmacenada[] = [];
+    for (const dato of datos) {
+      const yaEstaba = this.solicitudes.some(
+        (sol) => sol.clienteId === dato.clienteId && sol.periodo === dato.periodo,
+      );
+      if (!yaEstaba) creadas.push(await this.registrar(dato));
+    }
+    return creadas;
+  }
+
   async cerrar(
     id: string,
     estado: 'ENTREGADA' | 'CERRADA_MANUALMENTE',

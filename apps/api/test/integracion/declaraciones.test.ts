@@ -115,6 +115,38 @@ describeSiHayBase('saldo de IVA declarado contra PostgreSQL real', () => {
     expect(aproximadas.has(sinDeclaracion.id)).toBe(false);
   });
 
+  // 2026-12-02: 950 DDJJ se habían leído sin reconocerse y sin motivo. Se
+  // vuelven a leer una vez, ahora que el detector anota por qué no las reconoce.
+  it('vuelve a leer una DDJJ leída sin resultado ni motivo, y no la que ya tiene motivo ni otro PDF', async () => {
+    const conItem = (nombreArchivo: string) =>
+      entorno.prisma.evidencia.create({
+        data: {
+          clienteId, periodo: '2026-10', nombreArchivo, itemIdOneDrive: `item-${nombreArchivo}`,
+          rutaOneDrive: `/prueba/${nombreArchivo}`, tipoMime: 'application/pdf', tamanoBytes: 970000n,
+          sha256: Math.random().toString(16).slice(2).padEnd(64, '0'), subidoPorUsuarioId: usuarioId,
+        },
+      });
+    const sinMotivo = await conItem('DDJJ IVA 102026 VIEJA.pdf');
+    const conMotivo = await conItem('DDJJ IVA 092026 CON MOTIVO.pdf');
+    const contrato = await conItem('contrato-leido.pdf');
+    const nueva = await conItem('DDJJ IVA 102026 NUEVA.pdf');
+    const guardar = (ev: { id: string; nombreArchivo: string }, error: string | null) =>
+      declaraciones.guardarLectura(
+        { evidenciaId: ev.id, clienteId, itemIdOneDrive: 'x', nombreArchivo: ev.nombreArchivo },
+        { declaracion: null, error },
+      );
+    await guardar(sinMotivo, null);
+    await guardar(conMotivo, 'Sin texto: el PDF es una imagen.');
+    await guardar(contrato, null);
+
+    const porLeer = new Set((await declaraciones.pdfsPorLeer(100)).map((pdf) => pdf.evidenciaId));
+
+    expect(porLeer.has(nueva.id)).toBe(true);
+    expect(porLeer.has(sinMotivo.id)).toBe(true);
+    expect(porLeer.has(conMotivo.id)).toBe(false);
+    expect(porLeer.has(contrato.id)).toBe(false);
+  });
+
   it('sin lectura de ese cliente y período, no hay saldo que mostrar', async () => {
     expect(await declaraciones.saldoDeIvaDeclarado(clienteId, '2099-01')).toBeNull();
   });

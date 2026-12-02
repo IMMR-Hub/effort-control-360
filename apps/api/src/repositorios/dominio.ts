@@ -1085,6 +1085,26 @@ export class SolicitudesPrisma implements RepositorioDeSolicitudes {
     return aSolicitud(fila);
   }
 
+  /**
+   * `skipDuplicates` se apoya en la restricción única (cliente, período): lo que
+   * ya estaba abierto queda como estaba y no vuelve en el resultado.
+   */
+  async registrarVarias(datos: readonly AltaDeSolicitud[]): Promise<SolicitudAlmacenada[]> {
+    if (datos.length === 0) return [];
+    const filas = await this.prisma.solicitudDocumentacion.createManyAndReturn({
+      data: datos.map((dato) => ({
+        clienteId: dato.clienteId,
+        periodo: dato.periodo,
+        cuentaDesde: dato.cuentaDesde,
+        reglaId: dato.reglaId,
+      })),
+      select: CAMPOS_SOLICITUD,
+      skipDuplicates: true,
+    });
+
+    return filas.map(aSolicitud);
+  }
+
   async cerrar(
     id: string,
     estado: 'ENTREGADA' | 'CERRADA_MANUALMENTE',

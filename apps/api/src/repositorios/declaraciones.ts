@@ -9,10 +9,11 @@ import type { PrismaClient } from '@prisma/client';
 
 import type { DeclaracionDnit } from '@effort/importers';
 
-import type {
-  PdfPorLeer,
-  PresentacionLeida,
-  VencimientoPendiente,
+import {
+  NOMBRE_DE_DECLARACION,
+  type PdfPorLeer,
+  type PresentacionLeida,
+  type VencimientoPendiente,
 } from '../servicios/detectorDePresentaciones.js';
 
 /**
@@ -42,7 +43,13 @@ const NOMBRE_CANDIDATO =
 export class DeclaracionesPrisma {
   constructor(private readonly prisma: PrismaClient) {}
 
-  /** Los PDFs candidatos que todavía no se leyeron, los más recientes primero. */
+  /**
+   * Los PDFs candidatos que todavía no se leyeron, los más recientes primero.
+   *
+   * También vuelve a dar, una sola vez, las DDJJ que se leyeron sin reconocerse
+   * antes del 2026-12-02, cuando el detector no anotaba el motivo: al releerlas
+   * quedan reconocidas o con su motivo en `error`, y ya no vuelven.
+   */
   async pdfsPorLeer(limite: number): Promise<PdfPorLeer[]> {
     const filas = await this.prisma.$queryRaw<
       { evidencia_id: string; cliente_id: string; item_id_onedrive: string; nombre_archivo: string }[]
@@ -50,7 +57,10 @@ export class DeclaracionesPrisma {
       SELECT e."id" AS evidencia_id, e."cliente_id", e."item_id_onedrive", e."nombre_archivo"
       FROM "evidencia" e
       LEFT JOIN "lectura_de_declaracion" l ON l."evidencia_id" = e."id"
-      WHERE l."evidencia_id" IS NULL
+      WHERE (
+          l."evidencia_id" IS NULL
+          OR (l."formulario" IS NULL AND l."error" IS NULL AND e."nombre_archivo" ~* ${NOMBRE_DE_DECLARACION})
+        )
         AND e."cliente_id" IS NOT NULL
         AND e."item_id_onedrive" IS NOT NULL
         AND e."nombre_archivo" ~* '\\.pdf$'

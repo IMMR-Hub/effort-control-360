@@ -207,6 +207,24 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     **Menores aparcados:** «Sin responder» es rojo como «Vencido»; sin límite de frecuencia en las rutas de consulta; «Cerrar» del formulario de la
     Ayuda esconde el borrador sin botón para volver desde el índice; foco y `aria-expanded` del formulario; las banderas
     miran el rol actual del solicitante.
+  - [ ] **Seguimiento en segundos y DDJJ que el detector no reconoce (2026-12-02, pedido de Daniel en la reunión
+    con el equipo).** (1) «Abrir el seguimiento de 88 clientes» mandaba un pedido por cliente, uno detrás de otro, y
+    tardó ~2 minutos (Daniel: «aceptable son 2-4 segundos»). Ahora es UN pedido,
+    `POST /api/v1/solicitudes-documentacion/abrir-todas`: clientes activos de la cartera, saltea los ya abiertos,
+    dos escrituras (`createManyAndReturn` con `skipDuplicates` y `event_log.createMany`), una fila de bitácora por
+    cliente como antes. (2) Las 25 críticas de Aracely: 18 «IVA 10/2026 vencido sin comprobante», 13 de ellas con
+    la DDJJ subida, leída y NO reconocida (~970 KB contra ~310 KB de las que sí), sin motivo anotado. En la base
+    había **950 DDJJ leídas sin reconocerse ni motivo** (585 de más de 800 KB). Ahora el detector anota en
+    `lectura_de_declaracion.error`, para los PDF con nombre de declaración (`ddjj|declaraci`), «Sin texto: …» (es
+    una imagen) o «No reconocida: … Empieza así: <texto>», y `pdfsPorLeer` vuelve a dar UNA vez esas 950 (60 por
+    vuelta, las más nuevas primero). Sin migración. Pruebas: API 282/282 en las suites tocadas, integración 123/123
+    contra la base, web Seguimiento 7/7.
+    **Falta (por eso `[ ]`):** publicar con nadie conectado; ver en pantalla que «Abrir» tarda segundos; cuando
+    termine la relectura, mirar los motivos en la base y decidir con Daniel: si son imágenes, OCR o que el equipo
+    guarde la DDJJ tal como la baja Marangatú; si es otro formato, enseñarle al reconocedor. Después, que la
+    pantalla avise (hoy el motivo solo está en la base). **Decisiones pendientes de Daniel:** «Pedir No aplica»
+    para colaboradores (propuesta: el colaborador lo pide con motivo, dirección lo aprueba con un clic); renombrar
+    «Presentar» a «Marcar presentado».
   - [ ] **Horas: ver el recorte por colaborador con datos reales.** El selector está en «Resumen del equipo» y la
     prueba lo cubre, pero el 2026-11-26 nadie había cargado horas: no hay con qué verlo en pantalla.
     **Ojo (aparte, sin tocar):** los trabajos automáticos (sincronización, evaluación de alertas, presentaciones

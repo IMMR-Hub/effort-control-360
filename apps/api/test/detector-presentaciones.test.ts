@@ -174,4 +174,44 @@ describe('detector de presentaciones', () => {
       { evidenciaId: 'planilla', formulario: null, error: null },
     ]);
   });
+
+  // 2026-12-02: 13 DDJJ de IVA de octubre de la cartera de Aracely estaban
+  // subidas, el detector las leyó y no las reconoció, y no quedó anotado por qué.
+  describe('una DDJJ que no se reconoce queda con su motivo', () => {
+    it('sin texto: dice que el PDF es una imagen', async () => {
+      const { deps, lecturas } = armar({
+        textos: new Map<string, string | Error>([['DDJJ IVA 102026 RAMIRO GARCIA', '  \n  ']]),
+      });
+
+      const resumen = await detectarPresentaciones(deps, 'usr');
+
+      expect(resumen).toMatchObject({ pdfsLeidos: 1, erroresDeLectura: 0, declaracionesSinReconocer: 1 });
+      expect(lecturas[0]!.error).toMatch(/^Sin texto: /);
+    });
+
+    it('con texto: dice que no se reconoció y guarda cómo empieza, sin pasar de 200 caracteres', async () => {
+      const comienzo = 'LIQUIDACION PRELIMINAR   DEL IVA ';
+      const { deps, lecturas } = armar({
+        textos: new Map<string, string | Error>([['DDJJ IVA 102026 LAURA SOSA', comienzo + 'x'.repeat(500)]]),
+      });
+
+      const resumen = await detectarPresentaciones(deps, 'usr');
+
+      expect(resumen).toMatchObject({ declaracionesSinReconocer: 1 });
+      expect(lecturas[0]!.error).toMatch(/^No reconocida: /);
+      expect(lecturas[0]!.error).toContain('LIQUIDACION PRELIMINAR DEL IVA');
+      expect(lecturas[0]!.error!.length).toBeLessThanOrEqual(200);
+    });
+
+    it('un PDF cuyo nombre no es de una declaración no lleva motivo: no se esperaba que lo fuera', async () => {
+      const { deps, lecturas } = armar({
+        textos: new Map<string, string | Error>([['factura 001-001-0001234', '']]),
+      });
+
+      const resumen = await detectarPresentaciones(deps, 'usr');
+
+      expect(resumen).toMatchObject({ declaracionesSinReconocer: 0 });
+      expect(lecturas[0]!.error).toBeNull();
+    });
+  });
 });

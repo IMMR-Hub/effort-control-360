@@ -1510,6 +1510,67 @@ describe('solicitudes de documentación', () => {
     expect(ctx.solicitudes.solicitudes).toHaveLength(1);
   });
 
+  // 2026-12-02 (Daniel): «Abrir el seguimiento de 88 clientes» mandaba un pedido
+  // por cliente, uno detrás de otro, y tardaba dos minutos. Ahora es un solo pedido.
+  describe('abrir el seguimiento de todos en un solo pedido', () => {
+    const URL_TODAS = '/api/v1/solicitudes-documentacion/abrir-todas';
+    const INACTIVO = '33333333-3333-4333-8333-333333333333';
+
+    it('abre el de cada cliente activo de la cartera y deja un evento por cliente', async () => {
+      ctx.clientes.clientes.push(
+        clienteMinimo({ id: INACTIVO, nombre: 'PAUSADO S.A.', ruc: '80020000-1', activo: false }),
+      );
+
+      const respuesta = await ctx.app.inject({
+        method: 'POST', url: URL_TODAS, headers: { cookie: direccion },
+        payload: { periodo: PERIODO, cuentaDesde: '2026-04-01' },
+      });
+
+      expect(respuesta.statusCode).toBe(200);
+      expect(JSON.parse(respuesta.body).abiertas).toBe(2);
+      expect(ctx.solicitudes.solicitudes.map((s) => s.clienteId).sort()).toEqual([MIO, AJENO].sort());
+      const eventos = ctx.bitacora.filas.filter((f) => f.accion === 'solicitud.registrada');
+      expect(eventos.map((e) => e.clienteId).sort()).toEqual([MIO, AJENO].sort());
+      expect(eventos.every((e) => e.usuarioId === 'usr-direccion')).toBe(true);
+    });
+
+    it('respeta la cartera de quien lo pide', async () => {
+      const respuesta = await ctx.app.inject({
+        method: 'POST', url: URL_TODAS, headers: { cookie: direccionAcotada },
+        payload: { periodo: PERIODO, cuentaDesde: '2026-04-01' },
+      });
+
+      expect(JSON.parse(respuesta.body).abiertas).toBe(1);
+      expect(ctx.solicitudes.solicitudes.map((s) => s.clienteId)).toEqual([MIO]);
+    });
+
+    it('no duplica ni cuenta las que ya estaban abiertas', async () => {
+      await ctx.app.inject({
+        method: 'POST', url: `/api/v1/clientes/${MIO}/solicitudes-documentacion`,
+        headers: { cookie: direccion }, payload: { periodo: PERIODO, cuentaDesde: '2026-04-01' },
+      });
+
+      const respuesta = await ctx.app.inject({
+        method: 'POST', url: URL_TODAS, headers: { cookie: direccion },
+        payload: { periodo: PERIODO, cuentaDesde: '2026-04-01' },
+      });
+
+      expect(JSON.parse(respuesta.body).abiertas).toBe(1);
+      expect(ctx.solicitudes.solicitudes).toHaveLength(2);
+      expect(ctx.bitacora.filas.filter((f) => f.accion === 'solicitud.registrada')).toHaveLength(2);
+    });
+
+    it('solo lectura no puede abrirlo', async () => {
+      const respuesta = await ctx.app.inject({
+        method: 'POST', url: URL_TODAS, headers: { cookie: soloLectura },
+        payload: { periodo: PERIODO, cuentaDesde: '2026-04-01' },
+      });
+
+      expect(respuesta.statusCode).toBe(403);
+      expect(ctx.solicitudes.solicitudes).toHaveLength(0);
+    });
+  });
+
   it('la vista por período respeta la cartera del usuario', async () => {
     await ctx.app.inject({
       method: 'POST', url: `/api/v1/clientes/${MIO}/solicitudes-documentacion`,

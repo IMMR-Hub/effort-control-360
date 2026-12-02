@@ -59,7 +59,7 @@ import { listarClientes, type Cliente } from '../../api/clientes.js';
 import { listarContactosDelPeriodo, registrarContacto, type Contacto } from '../../api/contactos.js';
 import { listarReglasDeNotificacion } from '../../api/reglasNotificacion.js';
 import {
-  abrirSolicitud,
+  abrirSolicitudesDeTodos,
   listarSolicitudesPorPeriodo,
   type SolicitudDocumentacion,
 } from '../../api/solicitudes.js';
@@ -350,14 +350,13 @@ export default function SeguimientoDeClientes({
     setAbriendo(true);
     setError(null);
     try {
-      const yaAbiertos = new Set(solicitudes.map((s) => s.clienteId));
-      for (const cliente of clientes.filter((c) => c.activo && !yaAbiertos.has(c.id))) {
-        await abrirSolicitud(cliente.id, {
-          periodo: periodoActivo,
-          cuentaDesde: `${periodoActivo}-01`,
-          reglaId: regla?.id ?? null,
-        });
-      }
+      // Un solo pedido: el servidor abre todos los clientes activos de la cartera
+      // y saltea los que ya estaban abiertos.
+      await abrirSolicitudesDeTodos({
+        periodo: periodoActivo,
+        cuentaDesde: `${periodoActivo}-01`,
+        reglaId: regla?.id ?? null,
+      });
       setRecarga((n) => n + 1);
     } catch (motivo) {
       setError(motivo instanceof ErrorDeApi ? motivo.message : 'No se pudo abrir el seguimiento.');

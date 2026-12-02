@@ -33,26 +33,33 @@ const CAMPOS_EVENTO = {
   peticionId: true,
 } as const;
 
+function aDatos(fila: FilaDeBitacora) {
+  return {
+    usuarioId: fila.usuarioId,
+    accion: fila.accion,
+    entidad: fila.entidad,
+    entidadId: fila.entidadId,
+    clienteId: fila.clienteId,
+    // `undefined` haría que Prisma omita la columna; `null` la escribe como
+    // nula, que es lo que corresponde cuando no hubo datos previos.
+    datosAntes: (fila.datosAntes ?? null) as never,
+    datosDespues: (fila.datosDespues ?? null) as never,
+    ipTruncada: fila.ipTruncada,
+    agenteUsuario: fila.agenteUsuario,
+    peticionId: fila.peticionId,
+  };
+}
+
 export class BitacoraPrisma implements RepositorioDeBitacora {
   constructor(private readonly prisma: PrismaClient) {}
 
   async registrar(fila: FilaDeBitacora): Promise<void> {
-    await this.prisma.eventLog.create({
-      data: {
-        usuarioId: fila.usuarioId,
-        accion: fila.accion,
-        entidad: fila.entidad,
-        entidadId: fila.entidadId,
-        clienteId: fila.clienteId,
-        // `undefined` haría que Prisma omita la columna; `null` la escribe como
-        // nula, que es lo que corresponde cuando no hubo datos previos.
-        datosAntes: (fila.datosAntes ?? null) as never,
-        datosDespues: (fila.datosDespues ?? null) as never,
-        ipTruncada: fila.ipTruncada,
-        agenteUsuario: fila.agenteUsuario,
-        peticionId: fila.peticionId,
-      },
-    });
+    await this.prisma.eventLog.create({ data: aDatos(fila) });
+  }
+
+  async registrarVarias(filas: readonly FilaDeBitacora[]): Promise<void> {
+    if (filas.length === 0) return;
+    await this.prisma.eventLog.createMany({ data: filas.map(aDatos) });
   }
 
   /**

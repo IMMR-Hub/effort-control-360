@@ -93,9 +93,42 @@ export interface ResumenDelDetector {
   readonly pdfsLeidos: number;
   readonly presentacionesNuevas: number;
   readonly erroresDeLectura: number;
+  /** PDFs con nombre de declaración que se leyeron bien pero no se reconocieron. */
+  readonly declaracionesSinReconocer: number;
   readonly vencimientosMarcados: number;
   /** Presentados después de la fecha de vencimiento: se informan los días de atraso. */
   readonly fueraDeTermino: number;
+}
+
+/**
+ * Nombres de archivo que el equipo usa para una declaración jurada
+ * («DDJJ IVA 102026 RAMIRO GARCIA.pdf»). Expresión regular sin distinguir
+ * mayúsculas, la misma en el código y en el SQL de `pdfsPorLeer`.
+ *
+ * Si uno de estos no se reconoce, se anota el motivo (2026-12-02: 13 DDJJ de
+ * octubre de la cartera de Aracely no se reconocieron y no quedó dicho por qué).
+ * A un PDF con otro nombre no se le anota nada: una factura que no es una
+ * declaración no es un problema.
+ */
+export const NOMBRE_DE_DECLARACION = 'ddjj|declaraci';
+const PARECE_DECLARACION = new RegExp(NOMBRE_DE_DECLARACION, 'i');
+
+/** Menos que esto, tras quitar espacios, es un PDF sin texto: una imagen. */
+const TEXTO_MINIMO = 40;
+
+/** Cabe en `lectura_de_declaracion.error` (200). */
+const LARGO_DEL_MOTIVO = 200;
+
+/** Por qué un PDF con nombre de declaración no se reconoció. */
+export function motivoSinReconocer(texto: string): string {
+  const compacto = texto.replace(/\s+/g, ' ').trim();
+  if (compacto.length < TEXTO_MINIMO) {
+    return 'Sin texto: el PDF es una imagen (escaneado, foto o guardado como imagen) y el sistema no lo puede leer.';
+  }
+  return `No reconocida: tiene texto pero no el formato de una declaración de la DNIT. Empieza así: ${compacto}`.slice(
+    0,
+    LARGO_DEL_MOTIVO,
+  );
 }
 
 /**
@@ -132,12 +165,18 @@ export async function detectarPresentaciones(
   let pdfsLeidos = 0;
   let presentacionesNuevas = 0;
   let erroresDeLectura = 0;
+  let declaracionesSinReconocer = 0;
 
   for (const pdf of await deps.pdfsPorLeer(limite)) {
     let declaracion: DeclaracionDnit | null = null;
     let error: string | null = null;
     try {
-      declaracion = reconocerDeclaracionDnit(await deps.extraerTexto(await deps.leerArchivo(pdf.itemIdOneDrive)));
+      const texto = await deps.extraerTexto(await deps.leerArchivo(pdf.itemIdOneDrive));
+      declaracion = reconocerDeclaracionDnit(texto);
+      if (!declaracion && PARECE_DECLARACION.test(pdf.nombreArchivo)) {
+        error = motivoSinReconocer(texto);
+        declaracionesSinReconocer += 1;
+      }
     } catch (fallo) {
       // Un PDF roto no frena a los demás. Se guarda el error para no
       // reintentarlo en cada vuelta, y para que se vea.
@@ -208,5 +247,12 @@ export async function detectarPresentaciones(
     if (tarde) fueraDeTermino += 1;
   }
 
-  return { pdfsLeidos, presentacionesNuevas, erroresDeLectura, vencimientosMarcados, fueraDeTermino };
+  return {
+    pdfsLeidos,
+    presentacionesNuevas,
+    erroresDeLectura,
+    declaracionesSinReconocer,
+    vencimientosMarcados,
+    fueraDeTermino,
+  };
 }

@@ -335,3 +335,46 @@ describe('seguimiento al cliente', () => {
     });
   });
 });
+
+// 2026-12-02 (Daniel): el botón mandaba un pedido por cliente, uno detrás de
+// otro; con 88 clientes tardaba dos minutos. Ahora es un solo pedido.
+describe('abrir el seguimiento de todos', () => {
+  it('manda un solo pedido para todos los clientes y después muestra la tabla', async () => {
+    let abiertas = false;
+    mock.mockDeRuta('GET /api/v1/yo', () =>
+      respuestaJson({ usuarioId: 'u1', rol: 'direccion', veTodosLosClientes: true, cantidadDeClientesAsignados: 0 }),
+    );
+    mock.mockDeRuta('GET /api/v1/csrf', () => respuestaJson({ csrfToken: 'token-de-prueba' }));
+    mock.mockDeRuta('GET /api/v1/clientes', () => respuestaJson({ clientes: [GARSO, OTRO] }));
+    mock.mockDeRuta('GET /api/v1/solicitudes-documentacion', () =>
+      respuestaJson({ solicitudes: abiertas ? [SOLICITUD_DE_GARSO, SOLICITUD_DE_OTRO] : [] }),
+    );
+    mock.mockDeRuta('POST /api/v1/solicitudes-documentacion/abrir-todas', () => {
+      abiertas = true;
+      return respuestaJson({ abiertas: 2, solicitudes: [SOLICITUD_DE_GARSO, SOLICITUD_DE_OTRO] });
+    });
+    mock.mockDeRuta('GET /api/v1/reglas-notificacion', () => respuestaJson({ reglas: [REGLA] }));
+    mock.mockDeRuta('GET /api/v1/contactos', () => respuestaJson({ contactos: [] }));
+
+    vi.resetModules();
+    const { ProveedorDeSesion } = await import('../src/contexts/SesionContext.js');
+    const Seguimiento = (await import('../src/pantallas/Seguimiento.js')).default;
+    render(
+      <ProveedorDeSesion>
+        <Seguimiento pestanaInicial="clientes" />
+      </ProveedorDeSesion>,
+    );
+
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir el seguimiento de 2 clientes' }));
+
+    await screen.findByText('GARSO S.A.', { selector: 'td' });
+    const pedidos = mock.llamadasA('POST /api/v1/solicitudes-documentacion/abrir-todas');
+    expect(pedidos).toHaveLength(1);
+    expect(JSON.parse(String((pedidos[0]![1] as RequestInit).body))).toEqual({
+      periodo: PERIODO,
+      cuentaDesde: `${PERIODO}-01`,
+      reglaId: REGLA.id,
+    });
+    expect(mock.fetchMock.mock.calls.some(([url]) => /\/clientes\/[^/]+\/solicitudes-documentacion/.test(String(url)))).toBe(false);
+  });
+});

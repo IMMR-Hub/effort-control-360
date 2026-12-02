@@ -14,7 +14,7 @@ import { z } from 'zod';
 
 import { fechaIsoSchema, idSchema, periodoSchema } from '@effort/schema';
 
-import { ACCIONES, registrarEvento } from '../bitacora.js';
+import { ACCIONES, registrarEvento, registrarEventos } from '../bitacora.js';
 import { ErrorDeAplicacion, type Dependencias } from '../servidor.js';
 import { filtroDeClientes } from '../seguridad/rbac.js';
 import type { SolicitudAlmacenada } from '../puertos-dominio.js';
@@ -104,6 +104,49 @@ export async function registrarRutasDeSolicitudes(
     });
 
     return respuesta.code(201).send({ solicitud: aSalida(solicitud) });
+  });
+
+  /**
+   * Abre el seguimiento del período para TODOS los clientes activos de la
+   * cartera de quien lo pide, en un solo pedido.
+   *
+   * Antes la pantalla mandaba un pedido por cliente, uno detrás de otro: con 88
+   * clientes tardaba dos minutos (Daniel, 2026-12-02: «aceptable son 2-4
+   * segundos»). Acá son dos escrituras: las solicitudes y su bitácora, con una
+   * fila por cliente igual que si se hubieran abierto de a uno. Lo que ya estaba
+   * abierto queda como estaba y no se cuenta.
+   */
+  app.post('/api/v1/solicitudes-documentacion/abrir-todas', async (peticion) => {
+    const sujeto = autorizar(peticion, 'solicitud', 'crear');
+    const cuerpo = abrirSchema.parse(peticion.body);
+
+    const clientes = (await deps.clientes.listar(filtroDeClientes(sujeto))).filter((c) => c.activo);
+    const creadas = await deps.solicitudes.registrarVarias(
+      clientes.map((cliente) => ({
+        clienteId: cliente.id,
+        periodo: cuerpo.periodo,
+        cuentaDesde: new Date(cuerpo.cuentaDesde),
+        reglaId: cuerpo.reglaId,
+      })),
+    );
+
+    await registrarEventos(
+      deps.bitacora,
+      peticion.log,
+      creadas.map((solicitud) => ({
+        usuarioId: sujeto.usuarioId,
+        accion: ACCIONES.SOLICITUD_REGISTRADA,
+        entidad: 'solicitud_documentacion',
+        entidadId: solicitud.id,
+        clienteId: solicitud.clienteId,
+        datosDespues: { periodo: solicitud.periodo, cuentaDesde: cuerpo.cuentaDesde },
+        ip: peticion.ip,
+        agenteUsuario: peticion.headers['user-agent'] ?? null,
+        peticionId: String(peticion.id),
+      })),
+    );
+
+    return { abiertas: creadas.length, solicitudes: creadas.map(aSalida) };
   });
 
   /**
