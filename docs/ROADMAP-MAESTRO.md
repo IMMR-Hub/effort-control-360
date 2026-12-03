@@ -290,8 +290,13 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     se guarda como contacto (un contacto exige la vía). Spec
     `docs/superpowers/specs/2026-12-03-pendientes-recibido-y-estado-design.md`. Manual: Pendientes, Quién ve qué y
     pregunta frecuente «¿Cómo marco que un cliente ya trajo la documentación?». Pruebas: API 654/654, web 393/393,
-    integración de solicitudes 5/5 contra la base. **Falta (por eso `[ ]`):** respaldo, migración, publicar y verlo en
-    pantalla.
+    integración de solicitudes 5/5 contra la base. **Publicado el 2026-12-03 (`9c99eb0`), con Pedro conectado y
+    con el visto bueno de Daniel («Publicalo ahora»):** respaldo `respaldos/respaldo-2026-12-03T12-47-30.json`
+    (128.907 filas) → migración (12 usuarios, 519 vencimientos y 93 solicitudes antes y después; las tres columnas
+    nulas) → push → despliegue confirmado. Visto en producción con la sesión de Daniel: «Recibido» y «Estado del
+    seguimiento» (con sus cinco opciones) en los 88 pedidos de documentación, sin errores en la consola. **Falta (por
+    eso `[ ]`):** que dirección o Ariana use «Recibido» y el estado con un pedido real (no se apretó para no cambiar un
+    dato de verdad).
   - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
     automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de
