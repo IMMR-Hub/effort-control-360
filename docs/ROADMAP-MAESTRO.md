@@ -264,7 +264,7 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     clientes sin entregar, «Sin regla de recordatorios» y la casilla en Equipo → Editar (no se guardó nada). **Falta
     (por eso `[ ]`):** que dirección le prenda a Ariana la marca y «Ve toda la cartera» (hoy ve 15 de 88);
     cargar los teléfonos de los clientes; verlo en pantalla con Ariana.
-  - [ ] **«Editar» que parecía no andar y «Escribinos» a la vista en el «?» (2026-12-03, Daniel: «No funciona el
+  - [x] **«Editar» que parecía no andar y «Escribinos» a la vista en el «?» (2026-12-03, Daniel: «No funciona el
     botón "editar" donde le doy las funciones a Ariana»; «lo que no veo tampoco es el apartado debajo del signo de ?,
     para que puedan reportar una falla o una consulta»).** Causa vista en producción con la sesión de Daniel: el
     formulario SÍ se abría, pero debajo de la tabla (a 961 px, con 577 px de pantalla) y no se veía; la casilla de
@@ -274,8 +274,11 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     recuadro «¿Una falla o una duda que no está en el manual?» con «Escribinos» para el equipo; dirección ve adónde le
     llega («Seguimiento → Equipo»). Antes «Escribinos» aparecía solo tras una búsqueda. Manual: la ayuda, «Mis
     consultas» y pregunta frecuente «Toco "Editar" y no pasa nada». Nueva regla en CLAUDE.md («Al terminar», punto 5):
-    el manual se actualiza con todo cambio y toda duda nueva. Web 388/388. **Falta (por eso `[ ]`):** publicar y
-    verlo en pantalla.
+    el manual se actualiza con todo cambio y toda duda nueva. Web 388/388. **Publicado el 2026-12-03 (`8e2712b`),
+    despliegue confirmado y visto en producción** con la sesión de Daniel: «Editar» de Ariana Campos baja al formulario
+    con el cursor en «Nombre» (se canceló sin guardar) y el recuadro aparece en el «?» del Panel. Después (`a65c356`),
+    tres preguntas frecuentes nuevas: dónde se registra un contacto, si el sistema manda solo los WhatsApp y si se
+    puede cambiar el texto del recordatorio.
   - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
     automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de
