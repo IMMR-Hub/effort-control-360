@@ -26,6 +26,7 @@ import {
 import { useSesion } from '../contexts/SesionContext.js';
 import { BotonDescargarExcel } from '../ui/BotonDescargarExcel.js';
 import { hoja, type Reporte } from '../ui/reporteExcel.js';
+import { useMostrarAlAbrir } from '../ui/useMostrarAlAbrir.js';
 
 const ROLES_CON_CARTERA = new Set<Rol>(['responsable', 'coordinador', 'auxiliar', 'revisor_balance']);
 
@@ -119,6 +120,7 @@ export default function Equipo() {
 
   const [edicion, setEdicion] = useState<Usuario | null>(null);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
+  const referenciaDelFormulario = useMostrarAlAbrir<HTMLElement>(formularioAbierto, edicion?.id);
   const [formulario, setFormulario] = useState<FormularioUsuario>(formularioVacio());
   const [cargandoCartera, setCargandoCartera] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -354,7 +356,7 @@ export default function Equipo() {
       </Tarjeta>
 
       {formularioAbierto && puedeEditar && (
-        <Tarjeta className="max-w-2xl">
+        <Tarjeta referencia={referenciaDelFormulario} className="max-w-2xl">
           <EncabezadoTarjeta
             titulo={edicion ? `Editar — ${edicion.nombre} ${edicion.apellido}` : 'Nuevo usuario'}
             descripcion={

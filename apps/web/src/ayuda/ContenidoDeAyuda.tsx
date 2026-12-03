@@ -184,6 +184,45 @@ function Escribinos({
   );
 }
 
+/**
+ * Siempre a la vista, sin tener que buscar antes (2026-12-03, Daniel: «lo que no veo es el
+ * apartado debajo del signo de ?, para que puedan reportar una falla o una consulta que no
+ * está dentro del manual»). Antes «Escribinos» aparecía solo después de una búsqueda.
+ * Dirección no se escribe a sí misma: ve adónde le llega lo que manda el equipo.
+ */
+function ReportarFallaOConsulta({
+  puedeEscribir,
+  abierta,
+  alAbrir,
+}: {
+  readonly puedeEscribir: boolean;
+  readonly abierta: boolean;
+  readonly alAbrir: () => void;
+}): JSX.Element | null {
+  if (puedeEscribir && abierta) return null;
+  return (
+    <div className="space-y-2 rounded border border-borde border-l-4 border-l-marca-600 bg-superficie-tenue p-3">
+      <p className="text-sm font-semibold text-tinta">¿Una falla o una duda que no está en el manual?</p>
+      {puedeEscribir ? (
+        <>
+          <p className="text-sm text-tinta-suave">
+            Contala con tus palabras. Le llega a dirección y la respuesta la ves en Seguimiento → Equipo.
+          </p>
+          <div>
+            <Boton variante="primario" onClick={alAbrir}>
+              Escribinos
+            </Boton>
+          </div>
+        </>
+      ) : (
+        <p className="text-sm text-tinta-suave">
+          El equipo la manda desde acá con «Escribinos», y te llegan a Seguimiento → Equipo.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ContenidoDeAyuda({
   pantalla,
   enfocarBuscador = false,
@@ -371,6 +410,7 @@ export function ContenidoDeAyuda({
     const deLaPantalla = pantalla ? seccionesDePantalla(manualListo, pantalla) : [];
     return (
       <>
+        <ReportarFallaOConsulta puedeEscribir={puedeEscribir} abierta={enCurso.abierta} alAbrir={abrirConsulta} />
         {deLaPantalla.map((s) => (
           <SeccionVisible key={s.id} seccion={s} manual={manualListo} alElegirEntrada={elegirEntrada} />
         ))}

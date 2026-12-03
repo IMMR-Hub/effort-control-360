@@ -36,6 +36,7 @@ import {
 import { useSesion } from '../contexts/SesionContext.js';
 import { BotonDescargarExcel } from '../ui/BotonDescargarExcel.js';
 import { hoja, type Reporte } from '../ui/reporteExcel.js';
+import { useMostrarAlAbrir } from '../ui/useMostrarAlAbrir.js';
 
 const ETIQUETA_TASA: Record<TasaIva, string> = { DIEZ: '10%', CINCO: '5%', EXENTA: 'Exenta' };
 const OPCIONES_TASA = Object.entries(ETIQUETA_TASA).map(([valor, etiqueta]) => ({ valor, etiqueta }));
@@ -199,6 +200,7 @@ function ReglasImpositivas({
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [edicion, setEdicion] = useState<ReglaImpositiva | null>(null);
   const [abierto, setAbierto] = useState(false);
+  const referenciaDelFormulario = useMostrarAlAbrir<HTMLFormElement>(abierto, edicion?.id);
   const [formulario, setFormulario] = useState<FormularioImpositiva>(impositivaVacia());
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
@@ -337,7 +339,7 @@ function ReglasImpositivas({
       )}
 
       {abierto && puedeEditar && (
-        <form onSubmit={manejarEnvio} className="space-y-4 border-t border-borde px-5 py-4">
+        <form ref={referenciaDelFormulario} onSubmit={manejarEnvio} className="space-y-4 border-t border-borde px-5 py-4">
           {errorFormulario && (
             <p className="rounded border border-critico-borde bg-critico-fondo px-3 py-2 text-sm text-critico">
               {errorFormulario}
@@ -500,6 +502,7 @@ function ReglasDeNotificacion({
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [edicion, setEdicion] = useState<ReglaDeNotificacion | null>(null);
   const [abierto, setAbierto] = useState(false);
+  const referenciaDelFormulario = useMostrarAlAbrir<HTMLFormElement>(abierto, edicion?.id);
   const [formulario, setFormulario] = useState<FormularioNotificacion>(notificacionVacia());
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
@@ -651,7 +654,7 @@ function ReglasDeNotificacion({
       )}
 
       {abierto && puedeEditar && (
-        <form onSubmit={manejarEnvio} className="space-y-4 border-t border-borde px-5 py-4">
+        <form ref={referenciaDelFormulario} onSubmit={manejarEnvio} className="space-y-4 border-t border-borde px-5 py-4">
           {errorFormulario && (
             <p className="rounded border border-critico-borde bg-critico-fondo px-3 py-2 text-sm text-critico">
               {errorFormulario}

@@ -167,6 +167,30 @@ describe('Ayuda en la aplicación', { timeout: 40_000 }, () => {
     expect(cuerpo).toEqual({ texto: 'No me aparece el cliente', clienteId: null });
   });
 
+  it('sin buscar nada, el panel «?» ya ofrece a un colaborador reportar una falla o una consulta (2026-12-03)', async () => {
+    // Daniel: «lo que no veo es el apartado debajo del signo de ?, para que puedan reportar
+    // una falla o una consulta que no está dentro del manual». Antes solo aparecía tras buscar.
+    mockearPanel('responsable');
+    await montarAplicacion();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ayuda de esta pantalla' }));
+    const panel = await screen.findByRole('dialog', { name: 'Ayuda' });
+
+    expect(await within(panel).findByText('¿Una falla o una duda que no está en el manual?')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Escribinos' }));
+    expect(
+      await within(panel).findByLabelText('Contanos qué necesitás o qué pasó, con tus palabras'),
+    ).toBeInTheDocument();
+  });
+
+  it('sin buscar nada, dirección ve en el panel «?» adónde le llegan las fallas y consultas del equipo', async () => {
+    await montarAplicacion();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ayuda de esta pantalla' }));
+    const panel = await screen.findByRole('dialog', { name: 'Ayuda' });
+
+    expect(await within(panel).findByText(/te llegan a Seguimiento → Equipo/)).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Escribinos' })).not.toBeInTheDocument();
+  });
+
   it('con resultados, un colaborador ve abajo «¿No encontraste la respuesta? Escribinos»', async () => {
     mockearPanel('responsable');
     await abrirPantallaAyuda();

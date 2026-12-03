@@ -35,6 +35,7 @@ import {
 import { useSesion } from '../contexts/SesionContext.js';
 import { BotonDescargarExcel } from '../ui/BotonDescargarExcel.js';
 import { hoja, type Reporte } from '../ui/reporteExcel.js';
+import { useMostrarAlAbrir } from '../ui/useMostrarAlAbrir.js';
 
 const ETIQUETA_CANAL: Record<CanalRecepcion, string> = {
   WHATSAPP: 'WhatsApp',
@@ -136,6 +137,7 @@ export default function Clientes() {
 
   const [edicion, setEdicion] = useState<Cliente | null>(null);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
+  const referenciaDelFormulario = useMostrarAlAbrir<HTMLElement>(formularioAbierto, edicion?.id);
   const [formulario, setFormulario] = useState<FormularioCliente>(FORMULARIO_VACIO);
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
@@ -460,7 +462,7 @@ export default function Clientes() {
         </Tarjeta>
 
         {formularioAbierto && puedeEditar && (
-          <Tarjeta className="max-w-2xl">
+          <Tarjeta referencia={referenciaDelFormulario} className="max-w-2xl">
             <EncabezadoTarjeta
               titulo={edicion ? `Editar — ${edicion.nombre}` : 'Nuevo cliente'}
               descripcion={

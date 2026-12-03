@@ -646,6 +646,14 @@ Cada una con su motivo; ver las lecciones de más arriba.
    que la próxima conversación duplique trabajo o se desvíe.
 4. Si apareció una decisión no trivial, agregarla a la bitácora al final del
    roadmap.
+5. **Actualizar el manual, por chico que sea el cambio** (Daniel, 2026-12-03:
+   *«si haces algun cambio por mas chico que sea, actualiza el manual»*). Y toda
+   duda nueva del equipo que el manual no responda entra como pregunta
+   frecuente, aunque no haya código de por medio. Se edita
+   `docs/manual/herramientas/generar_pdfs.py`, se corre `python -I
+   generar_pdfs.py` (regenera el PDF y `apps/web/src/ayuda/manual.json`, que es
+   lo que muestra el «?») y se restaura la «Guía de primer ingreso» con `git
+   checkout`, porque el script también la reescribe.
 
 ## No hacer sin permiso explícito
 

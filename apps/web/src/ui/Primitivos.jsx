@@ -31,9 +31,13 @@ export function Logotipo({ compacto = false }) {
 
 /* --- Superficies ---------------------------------------------------------- */
 
-export function Tarjeta({ children, className = '', ...resto }) {
+// `referencia` (2026-12-03): los formularios que se abren debajo de una tabla
+// se llevan a la vista con `useMostrarAlAbrir`. El marcado no cambia. (No es
+// `forwardRef`: en un .jsx le borra a TypeScript los tipos de las props.)
+export function Tarjeta({ children, className = '', referencia = /** @type {any} */ (undefined), ...resto }) {
   return (
     <section
+      ref={referencia}
       className={`rounded-md border border-borde bg-superficie shadow-1 ${className}`}
       {...resto}
     >

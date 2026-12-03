@@ -79,6 +79,7 @@ import {
 } from '../ui/FiltroDeColaborador.js';
 import { BotonDescargarExcel } from '../ui/BotonDescargarExcel.js';
 import { hoja, type Reporte } from '../ui/reporteExcel.js';
+import { useMostrarAlAbrir } from '../ui/useMostrarAlAbrir.js';
 
 const ROLES_QUE_EDITAN = new Set(['direccion']);
 
@@ -137,6 +138,7 @@ export default function Vencimientos({
   const [resumen, setResumen] = useState<ResumenPorNivel>(RESUMEN_VACIO);
 
   const [formularioAbierto, setFormularioAbierto] = useState(false);
+  const referenciaDelFormulario = useMostrarAlAbrir<HTMLElement>(formularioAbierto);
   const [formulario, setFormulario] = useState<FormularioAlta>(formularioVacio(''));
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
@@ -603,7 +605,7 @@ export default function Vencimientos({
       )}
 
       {formularioAbierto && puedeEditar && (
-        <Tarjeta className="max-w-2xl">
+        <Tarjeta referencia={referenciaDelFormulario} className="max-w-2xl">
           <EncabezadoTarjeta
             titulo="Nuevo vencimiento"
             descripcion="Los días restantes y el nivel de alerta se calculan solos a partir de la fecha de vencimiento."

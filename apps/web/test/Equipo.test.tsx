@@ -202,6 +202,22 @@ describe('pantalla de equipo', () => {
     });
   });
 
+  it('«Editar» lleva la pantalla al formulario y deja el cursor en el primer campo (2026-12-03)', async () => {
+    // El formulario se dibuja debajo de la tabla: sin desplazarse, apretar
+    // «Editar» parecía no hacer nada (Daniel, con Ariana Campos).
+    const desplazar = vi.fn();
+    Element.prototype.scrollIntoView = desplazar;
+    await montar();
+    await screen.findByText('Aracely Gómez');
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar Aracely Gómez' }));
+
+    await waitFor(() => expect(desplazar).toHaveBeenCalled());
+    const destino = desplazar.mock.contexts.at(-1) as Element;
+    expect(destino).toHaveTextContent('Editar — Aracely Gómez');
+    expect(screen.getByLabelText('Nombre')).toHaveFocus();
+  });
+
   it('editar el costo por hora lo manda en la actualización (tarea 156)', async () => {
     await montar();
     await screen.findByText('Aracely Gómez');

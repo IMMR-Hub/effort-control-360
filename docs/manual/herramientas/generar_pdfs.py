@@ -512,8 +512,10 @@ def _armar_manual():
     h.append(P("La ayuda", "h2"))
     h.append(P("<b>«Ayuda»</b> en el menú tiene el buscador <b>«¿Cómo hago…?»</b> y todo este manual. El botón "
                "<b>«?»</b>, arriba a la derecha de cualquier pantalla, abre la explicación de esa pantalla sin salir de "
-               "ella. Si no encontrás lo que buscás, el botón <b>«Escribinos»</b> (en la búsqueda de la Ayuda; no lo ve "
-               "dirección) manda tu consulta a dirección."))
+               "ella. Arriba de todo, debajo del buscador, está el recuadro <b>«¿Una falla o una duda que no está en el "
+               "manual?»</b> con el botón <b>«Escribinos»</b>: manda la falla o la consulta a dirección, sin tener que "
+               "buscar antes (también aparece debajo de los resultados de una búsqueda). Dirección no lo ve: en su lugar, "
+               "el recuadro le recuerda que lo que manda el equipo le llega a Seguimiento → Equipo."))
     h.append(P("Los filtros: cómo buscar", "h2"))
     h += puntos([
         "<b>«Mostrar»</b> (fechas): «Todas las fechas», «Por mes», «Fecha exacta», «Desde – hasta», «Últimos 15 / "
@@ -608,7 +610,8 @@ def _armar_manual():
         "corregidos no cuentan).",
         "Si la consulta se cerró o se canceló, queda solo para leer y dice «Si necesitás algo más, mandá una "
         "consulta nueva.». Las consultas dicen «Escrita por (tu nombre) desde el sistema».",
-        "También podés mandarla desde la Ayuda con <b>«Escribinos»</b>: es el mismo formulario.",
+        "También podés mandarla desde el botón <b>«?»</b> o desde Ayuda con <b>«Escribinos»</b>, que está siempre "
+        "debajo del buscador: es el mismo formulario. Sirve igual para avisar de una falla del sistema.",
     ])
     h.append(P("Qué ves", "h2"))
     h += puntos([
@@ -975,7 +978,8 @@ def _armar_manual():
         ("Me olvidé la contraseña o cambié de celular.", "Avisale a Daniel."),
         ("Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?", "Si la diferencia es de hasta 20 guaraníes, el sistema la toma como redondeo del proveedor y no la cuenta como riesgo de multa. Si pasa de 20 guaraníes (21 o más), te avisa y una persona de dirección decide qué hacer con ese comprobante. Lo que queda dentro de los 20 guaraníes no se borra: sigue guardado, solo deja de contar como riesgo."),
         ("En Seguimiento, ¿«Recordar el» le manda un aviso a alguien?", "No. «Recordar el» es solo una marca en esa pantalla y nada más. No manda ningún correo ni mensaje, ni a vos ni al cliente."),
-        ("Necesito pedirle algo a dirección. ¿Cómo lo hago?", "Mandale una consulta: en Seguimiento → Equipo tocá «Nueva consulta», o en la Ayuda tocá «Escribinos». Contá con tus palabras qué necesitás o qué pasó (y, si querés, el cliente relacionado). Le llega a toda dirección a la vez; no sale ningún correo ni mensaje. La respuesta la ves en Seguimiento → Equipo, y mientras la consulta esté abierta o en curso podés contestar ahí mismo. Si dirección ya cargó un pedido a tu nombre, también lo ves ahí y podés contestarlo."),
+        ("Toco «Editar» (o «Nuevo usuario», «Nuevo cliente») y no pasa nada.", "El formulario se abre debajo de la tabla. Desde el 03/12/2026 la pantalla baja sola hasta él y deja el cursor en el primer campo; si igual no lo ves, bajá hasta el final de la pantalla. Pasa en Equipo, Clientes, Reglas y Vencimientos."),
+        ("Necesito pedirle algo a dirección. ¿Cómo lo hago?", "Mandale una consulta: en Seguimiento → Equipo tocá «Nueva consulta», o en el botón «?» tocá «Escribinos» (está siempre debajo del buscador, también para avisar de una falla). Contá con tus palabras qué necesitás o qué pasó (y, si querés, el cliente relacionado). Le llega a toda dirección a la vez; no sale ningún correo ni mensaje. La respuesta la ves en Seguimiento → Equipo, y mientras la consulta esté abierta o en curso podés contestar ahí mismo. Si dirección ya cargó un pedido a tu nombre, también lo ves ahí y podés contestarlo."),
         ("El Panel me muestra números de todos los clientes. ¿Puedo ver solo uno?", "Sí. Arriba del Panel elegí el «Cliente» (o, si sos de dirección, el «Colaborador» para ver todos los clientes de una persona). Los números se recalculan, y las tarjetas te llevan a su pantalla con el mismo filtro ya puesto, salvo «Clientes activos», que abre Clientes sin filtro."),
     ]
     with _en_silencio():
