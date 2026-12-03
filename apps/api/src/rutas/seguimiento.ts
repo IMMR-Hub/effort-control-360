@@ -295,6 +295,8 @@ interface ItemDeBandeja extends ItemPendiente {
   readonly solicitanteUsuarioId: string | null;
   /** Solo en EQUIPO: ya se derivó a soporte (false en CLIENTE). */
   readonly derivadoASoporte: boolean;
+  /** Solo en CLIENTE: el «Estado» del seguimiento, con quién lo puso (null si no hay, o en EQUIPO). */
+  readonly situacion: { readonly valor: string; readonly en: string; readonly porNombre: string } | null;
   /**
    * Solo en EQUIPO: la última palabra la tuvo quien preguntó y no es de dirección (false en
    * CLIENTE). Mismo cálculo que `pedidoASalida`.
@@ -873,6 +875,7 @@ export async function registrarRutasDeSeguimiento(
         solicitanteUsuarioId: p.solicitanteUsuarioId,
         derivadoASoporte: p.derivadoASoporte,
         esperaRespuesta: banderasDelPedido(p, usuarios).esperaRespuesta,
+        situacion: null,
       })),
       ...solicitudes.map((sol): ItemDeBandeja => ({
         tipo: 'CLIENTE',
@@ -888,6 +891,13 @@ export async function registrarRutasDeSeguimiento(
         solicitanteUsuarioId: null,
         derivadoASoporte: false,
         esperaRespuesta: false,
+        situacion: sol.situacion
+          ? {
+              valor: sol.situacion.valor,
+              en: sol.situacion.en.toISOString(),
+              porNombre: nombreDe(usuarios, sol.situacion.porUsuarioId),
+            }
+          : null,
       })),
     ];
 

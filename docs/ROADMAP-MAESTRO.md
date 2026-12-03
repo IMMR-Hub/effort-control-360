@@ -279,6 +279,19 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     con el cursor en «Nombre» (se canceló sin guardar) y el recuadro aparece en el «?» del Panel. Después (`a65c356`),
     tres preguntas frecuentes nuevas: dónde se registra un contacto, si el sistema manda solo los WhatsApp y si se
     puede cambiar el texto del recordatorio.
+  - [ ] **Pendientes: «Recibido» y «Estado del seguimiento» (2026-12-03, Daniel: «Sí, armalo»).** En cada pedido de
+    documentación a un cliente: «Recibido» (confirma y cierra como `ENTREGADA`, que ningún botón usaba) y el selector
+    «Estado del seguimiento» («En espera», «Va a traer», «Retirar», «No contesta»; «Sin estado» lo quita), que se
+    guarda en la solicitud (`situacion`, `situacion_en`, `situacion_por_usuario_id`; migración
+    `20261203120000_estado_de_seguimiento_de_solicitud`, solo columnas nulas) con `POST
+    /solicitudes-documentacion/:id/situacion` y bitácora `solicitud.situacion_cambiada`. La fila lo muestra: «Va a
+    traer · Ariana Campos, 03/12». Lo usan dirección y quien tenga la marca «Manda recordatorios a clientes» (con la
+    marca, `cerrar` solo acepta `ENTREGADA`; regla 12, cuarta excepción ampliada en CLAUDE.md). Decisión: el estado NO
+    se guarda como contacto (un contacto exige la vía). Spec
+    `docs/superpowers/specs/2026-12-03-pendientes-recibido-y-estado-design.md`. Manual: Pendientes, Quién ve qué y
+    pregunta frecuente «¿Cómo marco que un cliente ya trajo la documentación?». Pruebas: API 654/654, web 393/393,
+    integración de solicitudes 5/5 contra la base. **Falta (por eso `[ ]`):** respaldo, migración, publicar y verlo en
+    pantalla.
   - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
     automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de

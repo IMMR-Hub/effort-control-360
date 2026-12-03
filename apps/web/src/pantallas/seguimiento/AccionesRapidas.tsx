@@ -13,16 +13,26 @@ import { CalendarClock, Check, LifeBuoy, RotateCcw, Share2, X } from 'lucide-rea
 
 import { Boton, CampoSelect, CampoTexto } from '../../ui/Primitivos.jsx';
 import {
+  TEXTO_DE_SITUACION,
   cambiarPedido,
   cambiarPrioridadDeSolicitud,
   type AccionDePedido,
   type EstadoDePedido,
   type Prioridad,
+  type ValorDeSituacion,
 } from '../../api/seguimiento.js';
-import { cerrarSolicitud } from '../../api/solicitudes.js';
+import { cambiarSituacionDeSolicitud, cerrarSolicitud } from '../../api/solicitudes.js';
 import { OPCIONES_PRIORIDAD, fechaDeReagenda, mensajeDeError, type OpcionDeReagenda } from './comun.js';
 
-type Panel = 'reagendar' | 'cancelar' | 'derivar' | 'soporte' | 'cerrar' | null;
+type Panel = 'reagendar' | 'cancelar' | 'derivar' | 'soporte' | 'cerrar' | 'recibido' | null;
+
+const OPCIONES_DE_SITUACION = [
+  { valor: '', etiqueta: 'Sin estado' },
+  ...(Object.entries(TEXTO_DE_SITUACION) as [ValorDeSituacion, string][]).map(([valor, etiqueta]) => ({
+    valor,
+    etiqueta,
+  })),
+];
 
 /** Corre una escritura, avisa a la pantalla para que recargue, y deja el error del servidor a la vista. */
 function useEscritura(alCambiar: () => void | Promise<void>) {
@@ -293,27 +303,89 @@ export function AccionesDePedido({
 }
 
 /**
- * Acciones de una solicitud a un cliente: cambiar la prioridad, reagendar y
- * cerrar (el cierre a mano que ya existía, `CERRADA_MANUALMENTE`).
+ * Acciones de una solicitud a un cliente (2026-12-03, Daniel): primero «Recibido»
+ * (la cierra como `ENTREGADA`) y el «Estado» del seguimiento («En espera», «Va a
+ * traer», «Retirar», «No contesta»). Dirección tiene además prioridad, reagendar y
+ * cerrar a mano (`CERRADA_MANUALMENTE`); quien solo tiene la marca «Manda
+ * recordatorios a clientes» ve únicamente «Recibido» y «Estado» (`soloRecibidoYEstado`).
  */
 export function AccionesDeSolicitud({
   id,
   prioridad,
   recordarEl = null,
+  situacion = null,
+  soloRecibidoYEstado = false,
   alCambiar,
 }: {
   readonly id: string;
   readonly prioridad: Prioridad;
   /** 'AAAA-MM-DD' o null: con fecha, el menú de reagendar ofrece «Quitar recordatorio». */
   readonly recordarEl?: string | null;
+  readonly situacion?: ValorDeSituacion | null;
+  readonly soloRecibidoYEstado?: boolean;
   readonly alCambiar: () => void | Promise<void>;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
   const { ocupado, error, ejecutar } = useEscritura(alCambiar);
   const alternar = (siguiente: Panel) => setPanel((actual) => (actual === siguiente ? null : siguiente));
 
+  const recibidoYEstado = (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        <Boton
+          variante="primario"
+          icono={Check}
+          disabled={ocupado}
+          aria-expanded={panel === 'recibido'}
+          onClick={() => alternar('recibido')}
+        >
+          Recibido
+        </Boton>
+      </div>
+      {panel === 'recibido' && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-tinta-suave">Queda como entregada y sale de Pendientes.</p>
+          <div className="flex gap-1.5">
+            <Boton
+              variante="primario"
+              disabled={ocupado}
+              onClick={() => void ejecutar(() => cerrarSolicitud(id, 'ENTREGADA'))}
+            >
+              Confirmar recibido
+            </Boton>
+            <Boton variante="fantasma" disabled={ocupado} onClick={() => setPanel(null)}>
+              Volver
+            </Boton>
+          </div>
+        </div>
+      )}
+      <CampoSelect
+        id={`solicitud-${id}-situacion`}
+        etiqueta="Estado del seguimiento"
+        opciones={OPCIONES_DE_SITUACION}
+        value={situacion ?? ''}
+        disabled={ocupado}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+          void ejecutar(() =>
+            cambiarSituacionDeSolicitud(id, (e.target.value || null) as ValorDeSituacion | null),
+          )
+        }
+      />
+    </>
+  );
+
+  if (soloRecibidoYEstado) {
+    return (
+      <div className="flex flex-col gap-2">
+        {recibidoYEstado}
+        <ErrorDeAccion error={error} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
+      {recibidoYEstado}
       <CampoSelect
         id={`solicitud-${id}-prioridad`}
         etiqueta="Cambiar prioridad"

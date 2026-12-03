@@ -16,8 +16,8 @@ import { fechaIsoSchema, idSchema, periodoSchema } from '@effort/schema';
 
 import { ACCIONES, registrarEvento, registrarEventos } from '../bitacora.js';
 import { ErrorDeAplicacion, exigirSesion, type Dependencias } from '../servidor.js';
-import { ErrorDeAutorizacion, filtroDeClientes, puede } from '../seguridad/rbac.js';
-import type { SolicitudAlmacenada } from '../puertos-dominio.js';
+import { ErrorDeAutorizacion, filtroDeClientes, puede, type SujetoAutenticado } from '../seguridad/rbac.js';
+import { VALORES_DE_SITUACION, type SolicitudAlmacenada } from '../puertos-dominio.js';
 import { autorizar, paramsCliente, paramsId } from './comun.js';
 
 const consultaPeriodo = z.object({ periodo: periodoSchema }).strict();
@@ -37,11 +37,20 @@ const cerrarSchema = z
   })
   .strict();
 
+const situacionSchema = z
+  .object({
+    situacion: z.enum(VALORES_DE_SITUACION).nullable(),
+  })
+  .strict();
+
 const ESTADOS_TERMINALES = new Set(['ENTREGADA', 'CERRADA_MANUALMENTE']);
 
 function aSalida(solicitud: SolicitudAlmacenada) {
   return {
     ...solicitud,
+    situacion: solicitud.situacion
+      ? { ...solicitud.situacion, en: solicitud.situacion.en.toISOString() }
+      : null,
     cuentaDesde: solicitud.cuentaDesde.toISOString().slice(0, 10),
     ultimoRecordatorioEn: solicitud.ultimoRecordatorioEn?.toISOString().slice(0, 10) ?? null,
     creadoEn: solicitud.creadoEn.toISOString(),
@@ -52,6 +61,15 @@ export async function registrarRutasDeSolicitudes(
   app: FastifyInstance,
   deps: Dependencias,
 ): Promise<void> {
+  /**
+   * La marca «Manda recordatorios a clientes» (`usuario.enviaRecordatorios`): regla 12,
+   * cuarta excepción, por persona. Solo dirección la prende o apaga (Equipo → Editar).
+   */
+  async function tieneLaMarca(sujeto: SujetoAutenticado): Promise<boolean> {
+    if (!sujeto.activo) return false;
+    return (await deps.usuarios.buscarListadoPorId(sujeto.usuarioId))?.enviaRecordatorios === true;
+  }
+
   /** Vista de toda la cartera para un período: es la tabla de la pantalla de seguimiento. */
   app.get('/api/v1/solicitudes-documentacion', async (peticion) => {
     const sujeto = autorizar(peticion, 'solicitud', 'ver');
@@ -166,8 +184,7 @@ export async function registrarRutasDeSolicitudes(
     const { id } = paramsId.parse(peticion.params);
 
     // El permiso antes que buscar nada: quien no puede, recibe 403 sin saber si existe.
-    const tieneLaMarca = async () => (await deps.usuarios.buscarListadoPorId(sujeto.usuarioId))?.enviaRecordatorios === true;
-    if (!sujeto.activo || !(puede(sujeto, 'contacto', 'crear') || (await tieneLaMarca()))) {
+    if (!sujeto.activo || !(puede(sujeto, 'contacto', 'crear') || (await tieneLaMarca(sujeto)))) {
       throw new ErrorDeAutorizacion('No tenés permiso para realizar esta acción.');
     }
 
@@ -230,8 +247,18 @@ export async function registrarRutasDeSolicitudes(
    */
   app.post('/api/v1/solicitudes-documentacion/:id/cerrar', async (peticion) => {
     const { id } = paramsId.parse(peticion.params);
-    const sujeto = autorizar(peticion, 'solicitud', 'cerrar');
+    const sujeto = exigirSesion(peticion);
+    // «Recibido» en Pendientes (2026-12-03): quien tiene la marca también puede cerrar,
+    // pero SOLO como `ENTREGADA`. «Cerrada a mano» (dejar de insistir) es de dirección.
+    const esDireccion = sujeto.activo && puede(sujeto, 'solicitud', 'cerrar');
+    const conMarca = !esDireccion && (await tieneLaMarca(sujeto));
+    if (!esDireccion && !conMarca) {
+      throw new ErrorDeAutorizacion('No tenés permiso para realizar esta acción.');
+    }
     const cuerpo = cerrarSchema.parse(peticion.body);
+    if (conMarca && cuerpo.estado !== 'ENTREGADA') {
+      throw new ErrorDeAutorizacion('No tenés permiso para realizar esta acción.');
+    }
 
     const previa = await deps.solicitudes.buscarPorId(id, filtroDeClientes(sujeto));
     if (!previa) {
@@ -252,6 +279,52 @@ export async function registrarRutasDeSolicitudes(
       clienteId: previa.clienteId,
       datosAntes: { estado: previa.estado },
       datosDespues: { estado: solicitud.estado },
+      ip: peticion.ip,
+      agenteUsuario: peticion.headers['user-agent'] ?? null,
+      peticionId: String(peticion.id),
+    });
+
+    return { solicitud: aSalida(solicitud) };
+  });
+  /**
+   * «Estado» del seguimiento (Pendientes, 2026-12-03, Daniel: «En espera», «Va a
+   * traer», «Retirar», «No contesta»). Lo ponen dirección (`solicitud: editar`) y
+   * quien tiene la marca. Solo anota en qué quedó, con quién y cuándo: no cambia el
+   * estado de la solicitud, ni la prioridad, ni los avisos, y no envía nada. No es
+   * un contacto: un contacto exige la vía, y el estado no la sabe.
+   */
+  app.post('/api/v1/solicitudes-documentacion/:id/situacion', async (peticion) => {
+    const { id } = paramsId.parse(peticion.params);
+    const sujeto = exigirSesion(peticion);
+    const permitido = (sujeto.activo && puede(sujeto, 'solicitud', 'editar')) || (await tieneLaMarca(sujeto));
+    if (!permitido) {
+      throw new ErrorDeAutorizacion('No tenés permiso para realizar esta acción.');
+    }
+    const cuerpo = situacionSchema.parse(peticion.body);
+
+    const previa = await deps.solicitudes.buscarPorId(id, filtroDeClientes(sujeto));
+    if (!previa) {
+      throw new ErrorDeAplicacion(404, 'Recurso inexistente.', 'no_encontrado');
+    }
+    if (ESTADOS_TERMINALES.has(previa.estado)) {
+      throw new ErrorDeAplicacion(409, 'Esta solicitud ya está cerrada.', 'ya_cerrada');
+    }
+
+    const solicitud = await deps.solicitudes.cambiarSituacion(
+      id,
+      cuerpo.situacion === null
+        ? null
+        : { valor: cuerpo.situacion, en: deps.ahora(), porUsuarioId: sujeto.usuarioId },
+    );
+
+    await registrarEvento(deps.bitacora, peticion.log, {
+      usuarioId: sujeto.usuarioId,
+      accion: ACCIONES.SOLICITUD_SITUACION_CAMBIADA,
+      entidad: 'solicitud_documentacion',
+      entidadId: id,
+      clienteId: previa.clienteId,
+      datosAntes: { situacion: previa.situacion?.valor ?? null },
+      datosDespues: { situacion: cuerpo.situacion },
       ip: peticion.ip,
       agenteUsuario: peticion.headers['user-agent'] ?? null,
       peticionId: String(peticion.id),

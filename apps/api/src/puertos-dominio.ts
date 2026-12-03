@@ -473,6 +473,21 @@ export interface SolicitudAlmacenada {
   readonly recordarEl: string | null;
   /** Instante en que se abrió el seguimiento. */
   readonly creadoEn: Date;
+  /**
+   * «Estado» del seguimiento en Pendientes (2026-12-03). Opcional para no obligar a
+   * cada doble a declararlo: ausente equivale a `null` (sin estado).
+   */
+  readonly situacion?: SituacionDeSolicitud | null;
+}
+
+/** En qué quedó el seguimiento con el cliente (Pendientes → «Estado»). */
+export const VALORES_DE_SITUACION = ['EN_ESPERA', 'VA_A_TRAER', 'RETIRAR', 'NO_CONTESTA'] as const;
+export type ValorDeSituacion = (typeof VALORES_DE_SITUACION)[number];
+
+export interface SituacionDeSolicitud {
+  readonly valor: ValorDeSituacion;
+  readonly en: Date;
+  readonly porUsuarioId: string;
 }
 
 /** Lo que se puede cambiar de una solicitud desde la bandeja de pendientes. */
@@ -508,6 +523,8 @@ export interface RepositorioDeSolicitudes {
    * cliente sigue sin entregar, y eso es justo lo que la bandeja tiene que mostrar.
    */
   listarPendientes(filtro: FiltroDeCartera): Promise<SolicitudAlmacenada[]>;
+  /** Pone o quita (`null`) el «Estado» del seguimiento. Nunca toca `estado`, prioridad ni avisos. */
+  cambiarSituacion(id: string, situacion: SituacionDeSolicitud | null): Promise<SolicitudAlmacenada>;
   /** Cambia solo prioridad y/o recordatorio visual; nunca el estado. */
   cambiarPrioridad(
     id: string,

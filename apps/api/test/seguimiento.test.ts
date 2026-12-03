@@ -18,6 +18,7 @@ import { construirServidor, type Dependencias } from '../src/servidor.js';
 import { registrarRutasDeAutenticacion } from '../src/rutas/autenticacion.js';
 import { registrarRutasDeContactos } from '../src/rutas/contactos.js';
 import { asuntoDeConsulta, registrarRutasDeSeguimiento } from '../src/rutas/seguimiento.js';
+import { registrarRutasDeSolicitudes } from '../src/rutas/solicitudes.js';
 import { hashearContrasena } from '../src/seguridad/credenciales.js';
 import { AlmacenEnMemoria } from '../src/seguridad/limites.js';
 import { nombreCookieSesion } from '../src/seguridad/sesiones.js';
@@ -127,6 +128,7 @@ async function montar(): Promise<Contexto> {
   await registrarRutasDeAutenticacion(app, deps);
   await registrarRutasDeContactos(app, deps);
   await registrarRutasDeSeguimiento(app, deps);
+  await registrarRutasDeSolicitudes(app, deps);
   await app.ready();
   await activarCsrfEnInject(app);
   return { app, bitacora, clientes, pedidos, usuarios, solicitudes };
@@ -805,6 +807,99 @@ describe('bandeja de pendientes y prioridad de solicitudes', () => {
     expect(r404.statusCode).toBe(404);
     expect(r404.body).toContain('Recurso inexistente.');
     expect(ctx.solicitudes.solicitudes[0]!.prioridad).toBe('MEDIA');
+  });
+
+  /*
+   * «Recibido» y «Estado» en Pendientes (2026-12-03, Daniel: «Sí, armalo»). Los usan
+   * dirección y quien tenga la marca «Manda recordatorios a clientes» (hoy Ariana).
+   * El estado no cambia la solicitud ni los avisos y no envía nada.
+   */
+  describe('«Recibido» y «Estado» de una solicitud', () => {
+    const urlSituacion = (id: string) => `/api/v1/solicitudes-documentacion/${id}/situacion`;
+    const urlCerrar = (id: string) => `/api/v1/solicitudes-documentacion/${id}/cerrar`;
+    const situacion = (id: string, cookie: string, valor: unknown) =>
+      ctx.app.inject({ method: 'POST', url: urlSituacion(id), headers: { cookie }, payload: { situacion: valor } });
+    const cerrar = (id: string, cookie: string, estado: string) =>
+      ctx.app.inject({ method: 'POST', url: urlCerrar(id), headers: { cookie }, payload: { estado } });
+    const darMarca = () => {
+      ctx.usuarios.usuarios.find((u) => u.id === ANA)!.enviaRecordatorios = true;
+    };
+
+    it('dirección pone «Va a traer»: queda con quién y cuándo, y en la bitácora con el antes y el después', async () => {
+      const sol = sembrarSolicitud();
+
+      const r = await situacion(sol.id, direccion, 'VA_A_TRAER');
+
+      expect(r.statusCode).toBe(200);
+      const guardada = ctx.solicitudes.solicitudes[0]!;
+      expect(guardada.situacion).toMatchObject({ valor: 'VA_A_TRAER', porUsuarioId: LAURA });
+      expect(guardada.estado).toBe('ABIERTA');
+      expect(guardada.recordatoriosEnviados).toBe(0);
+      const evento = ctx.bitacora.filas.find((f) => f.accion === 'solicitud.situacion_cambiada');
+      expect(evento).toMatchObject({ usuarioId: LAURA, clienteId: CLIENTE, entidadId: sol.id });
+      expect(evento?.datosAntes).toEqual({ situacion: null });
+      expect(evento?.datosDespues).toEqual({ situacion: 'VA_A_TRAER' });
+    });
+
+    it('null quita el estado; un valor que no es de la lista, 400', async () => {
+      const sol = sembrarSolicitud();
+      await situacion(sol.id, direccion, 'NO_CONTESTA');
+
+      expect((await situacion(sol.id, direccion, null)).statusCode).toBe(200);
+      expect(ctx.solicitudes.solicitudes[0]!.situacion ?? null).toBeNull();
+      expect((await situacion(sol.id, direccion, 'PERDIDO')).statusCode).toBe(400);
+    });
+
+    it('sin la marca un responsable no puede (403); con la marca sí, y queda a su nombre', async () => {
+      const sol = sembrarSolicitud();
+
+      expect((await situacion(sol.id, ana, 'EN_ESPERA')).statusCode).toBe(403);
+      expect((await cerrar(sol.id, ana, 'ENTREGADA')).statusCode).toBe(403);
+
+      darMarca();
+      expect((await situacion(sol.id, ana, 'EN_ESPERA')).statusCode).toBe(200);
+      expect(ctx.solicitudes.solicitudes[0]!.situacion).toMatchObject({ valor: 'EN_ESPERA', porUsuarioId: ANA });
+    });
+
+    it('con la marca, «Recibido» la cierra como entregada, pero «Cerrada a mano» sigue siendo solo de dirección', async () => {
+      darMarca();
+      const sol = sembrarSolicitud();
+
+      expect((await cerrar(sol.id, ana, 'CERRADA_MANUALMENTE')).statusCode).toBe(403);
+      expect(ctx.solicitudes.solicitudes[0]!.estado).toBe('ABIERTA');
+
+      const r = await cerrar(sol.id, ana, 'ENTREGADA');
+      expect(r.statusCode).toBe(200);
+      expect(ctx.solicitudes.solicitudes[0]!.estado).toBe('ENTREGADA');
+      expect(ctx.bitacora.filas.find((f) => f.accion === 'solicitud.cerrada')).toMatchObject({ usuarioId: ANA });
+    });
+
+    it('con la marca, fuera de su cartera 404; ya entregada, 409 en el estado', async () => {
+      ctx.usuarios.usuarios.find((u) => u.id === ANA)!.veTodosLosClientes = false;
+      ctx.usuarios.asignaciones.set(ANA, [CLIENTE]);
+      darMarca();
+      const anaRestringida = await acceder(ctx, 'ana@effort.com.py');
+      const ajena = sembrarSolicitud({ clienteId: OTRO_CLIENTE });
+      expect((await situacion(ajena.id, anaRestringida, 'RETIRAR')).statusCode).toBe(404);
+      expect((await cerrar(ajena.id, anaRestringida, 'ENTREGADA')).statusCode).toBe(404);
+
+      const entregada = sembrarSolicitud({ periodo: '2026-09', estado: 'ENTREGADA' });
+      expect((await situacion(entregada.id, direccion, 'RETIRAR')).statusCode).toBe(409);
+    });
+
+    it('la bandeja trae el estado de cada solicitud con el nombre de quien lo puso', async () => {
+      const con = sembrarSolicitud({
+        situacion: { valor: 'RETIRAR', en: new Date('2026-12-03T13:00:00Z'), porUsuarioId: BETO },
+      });
+      const sin = sembrarSolicitud({ periodo: '2026-09' });
+
+      const { items } = await bandeja();
+
+      expect(items.find((i) => i.id === con.id)).toHaveProperty('situacion', {
+        valor: 'RETIRAR', en: '2026-12-03T13:00:00.000Z', porNombre: 'Beto Díaz',
+      });
+      expect(items.find((i) => i.id === sin.id)).toHaveProperty('situacion', null);
+    });
   });
 });
 

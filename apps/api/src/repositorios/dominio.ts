@@ -49,6 +49,8 @@ import type {
   RepositorioDeVencimientos,
   SolicitudAlmacenada,
   CambioDePrioridadDeSolicitud,
+  SituacionDeSolicitud,
+  ValorDeSituacion,
   AltaDeSolicitud,
   VencimientoAlmacenado,
 } from '../puertos-dominio.js';
@@ -971,14 +973,31 @@ const CAMPOS_SOLICITUD = {
   prioridad: true,
   recordarEl: true,
   creadoEn: true,
+  situacion: true,
+  situacionEn: true,
+  situacionPorUsuarioId: true,
 } as const;
 
-/** `recordarEl` es DATE en la base: sale como Date a medianoche UTC; la API usa 'AAAA-MM-DD'. */
+/**
+ * `recordarEl` es DATE en la base: sale como Date a medianoche UTC; la API usa 'AAAA-MM-DD'.
+ * Las tres columnas del «Estado» se juntan en un solo objeto, o `null` si no hay estado.
+ */
 function aSolicitud(fila: {
   recordarEl: Date | null;
+  situacion: string | null;
+  situacionEn: Date | null;
+  situacionPorUsuarioId: string | null;
   [clave: string]: unknown;
 }): SolicitudAlmacenada {
-  return { ...fila, recordarEl: fila.recordarEl?.toISOString().slice(0, 10) ?? null } as unknown as SolicitudAlmacenada;
+  const { situacion, situacionEn, situacionPorUsuarioId, ...resto } = fila;
+  return {
+    ...resto,
+    recordarEl: fila.recordarEl?.toISOString().slice(0, 10) ?? null,
+    situacion:
+      situacion && situacionEn && situacionPorUsuarioId
+        ? { valor: situacion as ValorDeSituacion, en: situacionEn, porUsuarioId: situacionPorUsuarioId }
+        : null,
+  } as unknown as SolicitudAlmacenada;
 }
 
 export class SolicitudesPrisma implements RepositorioDeSolicitudes {
@@ -1042,6 +1061,19 @@ export class SolicitudesPrisma implements RepositorioDeSolicitudes {
     });
 
     return filas.map(aSolicitud);
+  }
+
+  async cambiarSituacion(id: string, situacion: SituacionDeSolicitud | null): Promise<SolicitudAlmacenada> {
+    const fila = await this.prisma.solicitudDocumentacion.update({
+      where: { id },
+      data: {
+        situacion: situacion?.valor ?? null,
+        situacionEn: situacion?.en ?? null,
+        situacionPorUsuarioId: situacion?.porUsuarioId ?? null,
+      },
+      select: CAMPOS_SOLICITUD,
+    });
+    return aSolicitud(fila);
   }
 
   async cambiarPrioridad(

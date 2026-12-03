@@ -49,6 +49,7 @@ import type {
   RepositorioDeVencimientos,
   SolicitudAlmacenada,
   CambioDePrioridadDeSolicitud,
+  SituacionDeSolicitud,
   AltaDeSolicitud,
   VencimientoAlmacenado,
   AltaDeExportacionSiga,
@@ -570,6 +571,13 @@ export class SolicitudesFalsas implements RepositorioDeSolicitudes {
     return this.solicitudes.filter(
       (sol) => pendientes.has(sol.estado) && alcanza(filtro, sol.clienteId),
     );
+  }
+
+  async cambiarSituacion(id: string, situacion: SituacionDeSolicitud | null): Promise<SolicitudAlmacenada> {
+    const indice = this.solicitudes.findIndex((sol) => sol.id === id);
+    const actualizada: SolicitudAlmacenada = { ...this.solicitudes[indice]!, situacion };
+    this.solicitudes[indice] = actualizada;
+    return actualizada;
   }
 
   async cambiarPrioridad(

@@ -14,6 +14,7 @@ import { recordatorioVencido } from '@effort/core';
 
 import { Badge, CampoSelect, EncabezadoTarjeta, Tabla, Tarjeta, Td, Th } from '../../ui/Primitivos.jsx';
 import {
+  TEXTO_DE_SITUACION,
   listarPendientes,
   type EstadoDePedido,
   type ItemDeBandeja,
@@ -54,6 +55,15 @@ import {
   mensajeDeError,
 } from './comun.js';
 
+/** «03/12»: el día y el mes en Paraguay, para la línea del «Estado». */
+function diaYMes(instanteIso: string): string {
+  // 'en-CA' da siempre AAAA-MM-DD con ceros; 'es-PY' a veces quita el cero del día («3/12»).
+  const [, mes, dia] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' })
+    .format(new Date(instanteIso))
+    .split('-');
+  return `${dia}/${mes}`;
+}
+
 const OPCIONES_TIPO = [
   { valor: '', etiqueta: 'Todos' },
   { valor: 'EQUIPO', etiqueta: 'Equipo' },
@@ -82,6 +92,12 @@ export default function Pendientes({
 } = {}) {
   const { sesion } = useSesion();
   const puedeEscribir = ROLES_QUE_ABREN.has(sesion?.rol ?? '');
+  /**
+   * «Recibido» y «Estado» de las solicitudes a clientes (2026-12-03): dirección y quien
+   * tenga la marca «Manda recordatorios a clientes» (hoy Ariana). El servidor lo vuelve
+   * a comprobar.
+   */
+  const puedeMarcarSolicitudes = puedeEscribir || sesion?.enviaRecordatorios === true;
   const [filtroDeCliente, setFiltroDeCliente] = useState<FiltroDeCliente>(clienteInicial);
   // Solo dirección ve el selector (lo decide el propio filtro); su lista del equipo sirve también para «Derivar».
   const colaborador = useFiltroDeColaborador(filtroDeCliente, setFiltroDeCliente, colaboradorInicial);
@@ -155,7 +171,7 @@ export default function Pendientes({
   );
   const filtrado = visibles.length !== datos.items.length;
   const clienteFiltrado = nombreDelClienteFiltrado(filtroDeCliente, clientes);
-  const columnas = puedeEscribir ? 8 : 7;
+  const columnas = puedeMarcarSolicitudes ? 8 : 7;
 
   return (
     <div className="space-y-5">
@@ -226,7 +242,7 @@ export default function Pendientes({
               <Th>Recordar el</Th>
               <Th>Estado</Th>
               <Th>Antigüedad</Th>
-              {puedeEscribir && <Th>Acciones</Th>}
+              {puedeMarcarSolicitudes && <Th>Acciones</Th>}
             </tr>
           </thead>
           <tbody>
@@ -271,12 +287,17 @@ export default function Pendientes({
                         <Badge tono="critico" conIcono={false}>Sin responder</Badge>
                       )}
                     </span>
+                    {item.situacion && (
+                      <span className="mt-1 block text-xs text-tinta-suave">
+                        {`${TEXTO_DE_SITUACION[item.situacion.valor]} · ${item.situacion.porNombre}, ${diaYMes(item.situacion.en)}`}
+                      </span>
+                    )}
                   </Td>
                   <Td className="whitespace-nowrap text-tinta-suave">{antiguedad(item.creadoEn, ahora)}</Td>
-                  {puedeEscribir && (
+                  {puedeMarcarSolicitudes && (
                     <Td>
                       {item.tipo === 'EQUIPO' ? (
-                        <AccionesDePedido
+                        puedeEscribir && <AccionesDePedido
                           id={item.id}
                           estado={item.estado as EstadoDePedido}
                           derivadoASoporte={item.derivadoASoporte}
@@ -285,7 +306,14 @@ export default function Pendientes({
                           alCambiar={recargar}
                         />
                       ) : (
-                        <AccionesDeSolicitud id={item.id} prioridad={item.prioridad} recordarEl={item.recordarEl} alCambiar={recargar} />
+                        <AccionesDeSolicitud
+                          id={item.id}
+                          prioridad={item.prioridad}
+                          recordarEl={item.recordarEl}
+                          situacion={item.situacion?.valor ?? null}
+                          soloRecibidoYEstado={!puedeEscribir}
+                          alCambiar={recargar}
+                        />
                       )}
                     </Td>
                   )}

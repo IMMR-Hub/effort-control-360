@@ -95,7 +95,29 @@ export interface ItemDeBandeja {
   readonly derivadoASoporte: boolean;
   /** Solo en EQUIPO, mismo cálculo del servidor que en `PedidoDelEquipo` (false en CLIENTE). */
   readonly esperaRespuesta: boolean;
+  /**
+   * Solo en CLIENTE: el «Estado» del seguimiento (2026-12-03), con quién lo puso.
+   * Opcional: un servidor anterior no lo manda.
+   */
+  readonly situacion?: SituacionDeSolicitud | null;
 }
+
+/** En qué quedó el seguimiento con el cliente (Pendientes → «Estado»). */
+export type ValorDeSituacion = 'EN_ESPERA' | 'VA_A_TRAER' | 'RETIRAR' | 'NO_CONTESTA';
+
+export interface SituacionDeSolicitud {
+  readonly valor: ValorDeSituacion;
+  /** ISO 8601 con hora. */
+  readonly en: string;
+  readonly porNombre: string;
+}
+
+export const TEXTO_DE_SITUACION: Record<ValorDeSituacion, string> = {
+  EN_ESPERA: 'En espera',
+  VA_A_TRAER: 'Va a traer',
+  RETIRAR: 'Retirar',
+  NO_CONTESTA: 'No contesta',
+};
 
 export interface ResumenDePendientes {
   readonly total: number;

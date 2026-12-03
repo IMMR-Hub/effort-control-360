@@ -106,4 +106,21 @@ describeSiHayBase('solicitudes: prioridad y pendientes contra PostgreSQL real', 
     expect(fila.estado).toBe('ABIERTA');
     expect(fila.actualizadoPorUsuarioId).toBe(usuario);
   });
+
+  it('cambiarSituacion guarda el «Estado» con quién y cuándo, vuelve en las lecturas, y null lo quita sin tocar el estado', async () => {
+    const id = await sembrar(mio, '2026-08', 'ABIERTA');
+    const sin = await repo.buscarPorId(id, null);
+    expect(sin?.situacion).toBeNull();
+
+    const en = new Date('2026-12-03T13:45:00.123Z');
+    const puesta = await repo.cambiarSituacion(id, { valor: 'VA_A_TRAER', en, porUsuarioId: usuario });
+    expect(puesta.situacion).toEqual({ valor: 'VA_A_TRAER', en, porUsuarioId: usuario });
+    const pendiente = (await repo.listarPendientes(null)).find((s) => s.id === id);
+    expect(pendiente?.situacion).toEqual({ valor: 'VA_A_TRAER', en, porUsuarioId: usuario });
+
+    const quitada = await repo.cambiarSituacion(id, null);
+    expect(quitada.situacion).toBeNull();
+    const fila = await entorno.prisma.solicitudDocumentacion.findUniqueOrThrow({ where: { id } });
+    expect(fila).toMatchObject({ estado: 'ABIERTA', situacion: null, situacionEn: null, situacionPorUsuarioId: null });
+  });
 });

@@ -460,7 +460,11 @@ agregá la entrada — el valor está en que siga creciendo.
     clientes» (`usuario.envia_recordatorios`, solo dirección la prende o apaga)
     deja registrar UN tipo de contacto: el recordatorio por WhatsApp que esa
     persona mandó (`POST /solicitudes-documentacion/:id/recordatorio-whatsapp`,
-    canal/dirección/origen/texto fijos, autor la sesión). No está en `MATRIZ`;
+    canal/dirección/origen/texto fijos, autor la sesión) y, desde el
+    2026-12-03, en Pendientes: «Recibido» (`POST .../:id/cerrar` SOLO con
+    `ENTREGADA`; «Cerrada a mano» sigue siendo de dirección) y el «Estado del
+    seguimiento» (`POST .../:id/situacion`: En espera, Va a traer, Retirar, No
+    contesta; no cambia el estado ni envía nada). No está en `MATRIZ`;
     la cubren pruebas propias (sin la marca, 403). El sistema no envía nada:
     el envío automático por WhatsApp espera la orden expresa de Daniel.
     Cambiar la propia contraseña y el propio segundo factor no pasan por la matriz

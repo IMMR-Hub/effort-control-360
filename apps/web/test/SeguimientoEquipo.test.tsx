@@ -148,8 +148,10 @@ async function montar({
   clientes = [],
   clienteInicial,
   colaboradorInicial,
+  enviaRecordatorios = false,
 }: {
   rol?: string;
+  enviaRecordatorios?: boolean;
   pestana?: 'pendientes' | 'clientes' | 'equipo';
   clientes?: readonly unknown[];
   clienteInicial?: string;
@@ -157,7 +159,7 @@ async function montar({
 } = {}) {
   const usuarioId = rol === 'direccion' ? 'u-laura' : 'u-ana';
   mock.mockDeRuta('GET /api/v1/yo', () =>
-    respuestaJson({ usuarioId, rol, veTodosLosClientes: rol === 'direccion', cantidadDeClientesAsignados: 0 }),
+    respuestaJson({ usuarioId, rol, veTodosLosClientes: rol === 'direccion', cantidadDeClientesAsignados: 0, enviaRecordatorios }),
   );
   mock.mockDeRuta('GET /api/v1/csrf', () => respuestaJson({ csrfToken: 'token-de-prueba' }));
   mock.mockDeRuta('GET /api/v1/usuarios', () => respuestaJson({ usuarios: [LAURA, LILI, ANA, BEA] }));
@@ -1144,5 +1146,91 @@ describe('Pendientes: filtro por terminación de RUC', () => {
     await usuario.selectOptions(screen.getByLabelText('Terminación de RUC'), '1');
     expect(screen.getByText('Documentación 2026-11 de OTRO S.A.')).toBeVisible();
     expect(screen.queryByText('Pedido sobre GARSO')).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * «Recibido» y «Estado» en Pendientes (2026-12-03, Daniel: «Sí, armalo»). Dirección
+ * y quien tenga la marca «Manda recordatorios a clientes» (hoy Ariana).
+ */
+describe('«Recibido» y «Estado» de los pedidos a clientes (2026-12-03)', () => {
+  it('«Recibido» pide confirmar y cierra la solicitud como entregada', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.')]),
+    );
+    mock.mockDeRuta('POST /api/v1/solicitudes-documentacion/sol-1/cerrar', () => respuestaJson({ solicitud: {} }));
+    await montar();
+    const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Recibido' }));
+    expect(within(fila).getByText('Queda como entregada y sale de Pendientes.')).toBeVisible();
+    expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/cerrar')).toHaveLength(0);
+    await usuario.click(within(fila).getByRole('button', { name: 'Confirmar recibido' }));
+
+    await waitFor(() => expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/cerrar')).toHaveLength(1));
+    expect(cuerpoDe('POST /api/v1/solicitudes-documentacion/sol-1/cerrar')).toEqual({ estado: 'ENTREGADA' });
+    await waitFor(() => expect(mock.llamadasA('GET /api/v1/seguimiento/pendientes')).toHaveLength(2));
+  });
+
+  it('el selector «Estado» manda lo elegido, y «Sin estado» lo quita', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.')]),
+    );
+    mock.mockDeRuta('POST /api/v1/solicitudes-documentacion/sol-1/situacion', () => respuestaJson({ solicitud: {} }));
+    await montar();
+    const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
+
+    const selector = within(fila).getByLabelText('Estado del seguimiento');
+    expect([...(selector as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+      'Sin estado', 'En espera', 'Va a traer', 'Retirar', 'No contesta',
+    ]);
+    await usuario.selectOptions(selector, 'Va a traer');
+    await waitFor(() => expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/situacion')).toHaveLength(1));
+    expect(cuerpoDe('POST /api/v1/solicitudes-documentacion/sol-1/situacion')).toEqual({ situacion: 'VA_A_TRAER' });
+
+    await usuario.selectOptions(within(fila).getByLabelText('Estado del seguimiento'), 'Sin estado');
+    await waitFor(() => expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/situacion')).toHaveLength(2));
+    expect(cuerpoDe('POST /api/v1/solicitudes-documentacion/sol-1/situacion', 1)).toEqual({ situacion: null });
+  });
+
+  it('la fila muestra el estado con quién lo puso y el día', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([
+        unItem({
+          ...unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.'),
+          situacion: { valor: 'VA_A_TRAER', en: '2026-12-03T13:00:00.000Z', porNombre: 'Ariana Campos' },
+        }),
+      ]),
+    );
+    await montar({ rol: 'responsable' });
+    const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
+    expect(within(fila).getByText('Va a traer · Ariana Campos, 03/12')).toBeVisible();
+  });
+
+  it('con la marca, un responsable ve solo «Recibido» y «Estado» en las solicitudes, y nada en los pedidos del equipo', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([unItem({ solicitanteUsuarioId: 'u-ana' }), unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.')]),
+    );
+    await montar({ rol: 'responsable', enviaRecordatorios: true });
+    const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
+
+    expect(within(fila).getByRole('button', { name: 'Recibido' })).toBeVisible();
+    expect(within(fila).getByLabelText('Estado del seguimiento')).toBeVisible();
+    expect(within(fila).queryByRole('button', { name: 'Reagendar' })).not.toBeInTheDocument();
+    expect(within(fila).queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
+    expect(within(fila).queryByLabelText('Cambiar prioridad')).not.toBeInTheDocument();
+    const filaDelPedido = filaDe('No me aparece el cliente nuevo');
+    expect(within(filaDelPedido).queryByRole('button', { name: 'Tildar' })).not.toBeInTheDocument();
+    expect(within(filaDelPedido).queryByRole('button', { name: 'Reagendar' })).not.toBeInTheDocument();
+  });
+
+  it('sin la marca, un responsable no ve «Recibido» ni «Estado»', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.')]),
+    );
+    await montar({ rol: 'responsable' });
+    await screen.findByText('Documentación 2026-11 de GARSO S.A.');
+    expect(screen.queryByRole('button', { name: 'Recibido' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Estado del seguimiento')).not.toBeInTheDocument();
   });
 });

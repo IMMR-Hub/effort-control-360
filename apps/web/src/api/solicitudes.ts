@@ -58,6 +58,17 @@ export function registrarRecordatorioPorWhatsapp(
   return peticion('POST', `/api/v1/solicitudes-documentacion/${encodeURIComponent(solicitudId)}/recordatorio-whatsapp`);
 }
 
+/**
+ * «Estado» del seguimiento en Pendientes (2026-12-03): en qué quedó con el cliente.
+ * `null` lo quita. No cambia el estado de la solicitud ni envía nada.
+ */
+export function cambiarSituacionDeSolicitud(
+  id: string,
+  situacion: 'EN_ESPERA' | 'VA_A_TRAER' | 'RETIRAR' | 'NO_CONTESTA' | null,
+): Promise<{ solicitud: SolicitudDocumentacion }> {
+  return peticion('POST', `/api/v1/solicitudes-documentacion/${encodeURIComponent(id)}/situacion`, { situacion });
+}
+
 export function cerrarSolicitud(
   id: string,
   estado: 'ENTREGADA' | 'CERRADA_MANUALMENTE',

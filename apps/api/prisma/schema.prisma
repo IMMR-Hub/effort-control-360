@@ -676,6 +676,13 @@ model SolicitudDocumentacion {
   ultimoRecordatorioEn  DateTime? @map("ultimo_recordatorio_en") @db.Date
   reglaId               String?   @map("regla_id") @db.Uuid
 
+  /// «Estado» del seguimiento en Pendientes (2026-12-03): EN_ESPERA, VA_A_TRAER,
+  /// RETIRAR o NO_CONTESTA (la ruta valida la lista). Quién y cuándo, a la vista;
+  /// el historial completo está en la bitácora. No cambia `estado` ni envía nada.
+  situacion             String?   @db.VarChar(12)
+  situacionEn           DateTime? @map("situacion_en") @db.Timestamptz(3)
+  situacionPorUsuarioId String?   @map("situacion_por_usuario_id") @db.Uuid
+
   creadoEn                DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn           DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
   actualizadoPorUsuarioId String?  @map("actualizado_por_usuario_id") @db.Uuid
