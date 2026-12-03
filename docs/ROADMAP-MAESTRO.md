@@ -297,6 +297,12 @@ filas). Por eso Panel, notificaciones y Vencimientos muestran solo el piloto. He
     seguimiento» (con sus cinco opciones) en los 88 pedidos de documentación, sin errores en la consola. **Falta (por
     eso `[ ]`):** que dirección o Ariana use «Recibido» y el estado con un pedido real (no se apretó para no cambiar un
     dato de verdad).
+  - [x] **Pendientes: un solo control de «Estado» (2026-12-03, Daniel: «Recibido», el estado y el cartel eran una
+    triplicación).** La columna «Estado» de los pedidos a clientes es un selector: «Sin entregar» (o el estado del
+    sistema), «En espera», «Va a traer», «Retirar», «No contesta» y «Recibido» (este pide confirmar y cierra como
+    `ENTREGADA`). Debajo solo «quién, día». Prioridad, «Reagendar» y «Cerrar» quedan tras «Más acciones» (solo
+    dirección). Solo pantalla: sin cambios de servidor ni de base. 47 pruebas verdes, tsc limpio, manual regenerado.
+    **Sin publicar:** espera a que no haya nadie conectado.
   - [ ] **Pedidos de la reunión del 2026-12-02 (Daniel), sin empezar:** (b) los
     recordatorios a clientes hoy los manda una sola persona por WhatsApp y por correo «no hacen caso»:
     automatizarlos (REGLA 0-bis: nada sale sin que Daniel lo diga; WhatsApp Business API figura como fuera de

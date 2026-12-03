@@ -9,7 +9,7 @@
  */
 
 import { useState } from 'react';
-import { CalendarClock, Check, LifeBuoy, RotateCcw, Share2, X } from 'lucide-react';
+import { CalendarClock, Check, LifeBuoy, MoreHorizontal, RotateCcw, Share2, X } from 'lucide-react';
 
 import { Boton, CampoSelect, CampoTexto } from '../../ui/Primitivos.jsx';
 import {
@@ -24,15 +24,10 @@ import {
 import { cambiarSituacionDeSolicitud, cerrarSolicitud } from '../../api/solicitudes.js';
 import { OPCIONES_PRIORIDAD, fechaDeReagenda, mensajeDeError, type OpcionDeReagenda } from './comun.js';
 
-type Panel = 'reagendar' | 'cancelar' | 'derivar' | 'soporte' | 'cerrar' | 'recibido' | null;
+type Panel = 'reagendar' | 'cancelar' | 'derivar' | 'soporte' | 'cerrar' | null;
 
-const OPCIONES_DE_SITUACION = [
-  { valor: '', etiqueta: 'Sin estado' },
-  ...(Object.entries(TEXTO_DE_SITUACION) as [ValorDeSituacion, string][]).map(([valor, etiqueta]) => ({
-    valor,
-    etiqueta,
-  })),
-];
+/** Valor del selector de «Estado» que no guarda un estado: pide confirmar y cierra como entregada. */
+const VALOR_RECIBIDO = 'RECIBIDO';
 
 /** Corre una escritura, avisa a la pantalla para que recargue, y deja el error del servidor a la vista. */
 function useEscritura(alCambiar: () => void | Promise<void>) {
@@ -303,143 +298,176 @@ export function AccionesDePedido({
 }
 
 /**
- * Acciones de una solicitud a un cliente (2026-12-03, Daniel): primero «Recibido»
- * (la cierra como `ENTREGADA`) y el «Estado» del seguimiento («En espera», «Va a
- * traer», «Retirar», «No contesta»). Dirección tiene además prioridad, reagendar y
- * cerrar a mano (`CERRADA_MANUALMENTE`); quien solo tiene la marca «Manda
- * recordatorios a clientes» ve únicamente «Recibido» y «Estado» (`soloRecibidoYEstado`).
+ * El «Estado» de un pedido de documentación a un cliente, en un solo selector
+ * (2026-12-03, Daniel: «Recibido», el estado y el cartel eran tres veces lo mismo).
+ *
+ * La primera opción (valor vacío) es «sin estado del seguimiento» y lleva el texto del
+ * estado que ya calcula el sistema («Sin entregar», «Prometió entregar»…). Elegirla
+ * quita el estado. «Recibido» no guarda nada: pide confirmar en la misma celda y recién
+ * ahí cierra la solicitud como `ENTREGADA`. Lo usan dirección y quien tenga la marca
+ * «Manda recordatorios a clientes»; el servidor lo vuelve a comprobar.
+ */
+export function EstadoDeSolicitud({
+  id,
+  textoSinEstado,
+  situacion = null,
+  alCambiar,
+}: {
+  readonly id: string;
+  /** Texto de la opción vacía: el estado del sistema (p. ej. «Sin entregar»). */
+  readonly textoSinEstado: string;
+  readonly situacion?: ValorDeSituacion | null;
+  readonly alCambiar: () => void | Promise<void>;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const { ocupado, error, ejecutar } = useEscritura(alCambiar);
+  const idCampo = `solicitud-${id}-situacion`;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={idCampo} className="sr-only">
+        Estado del seguimiento
+      </label>
+      <select
+        id={idCampo}
+        className="min-h-8 rounded border border-borde-fuerte bg-superficie px-2 py-1 text-sm text-tinta focus-visible:outline-none"
+        value={confirmando ? VALOR_RECIBIDO : (situacion ?? '')}
+        disabled={ocupado}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+          const elegido = e.target.value;
+          if (elegido === VALOR_RECIBIDO) {
+            setConfirmando(true);
+            return;
+          }
+          setConfirmando(false);
+          void ejecutar(() => cambiarSituacionDeSolicitud(id, (elegido || null) as ValorDeSituacion | null));
+        }}
+      >
+        <option value="">{textoSinEstado}</option>
+        {(Object.entries(TEXTO_DE_SITUACION) as [ValorDeSituacion, string][]).map(([valor, etiqueta]) => (
+          <option key={valor} value={valor}>
+            {etiqueta}
+          </option>
+        ))}
+        <option value={VALOR_RECIBIDO}>Recibido</option>
+      </select>
+      {confirmando && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-tinta-suave">Queda como entregada y sale de Pendientes.</p>
+          <div className="flex gap-1.5">
+            <Boton
+              variante="primario"
+              icono={Check}
+              disabled={ocupado}
+              onClick={() => void ejecutar(() => cerrarSolicitud(id, 'ENTREGADA'))}
+            >
+              Confirmar recibido
+            </Boton>
+            <Boton variante="fantasma" disabled={ocupado} onClick={() => setConfirmando(false)}>
+              Volver
+            </Boton>
+          </div>
+        </div>
+      )}
+      <ErrorDeAccion error={error} />
+    </div>
+  );
+}
+
+/**
+ * Lo que solo hace dirección con una solicitud a un cliente: cambiar la prioridad,
+ * reagendar y cerrar a mano (`CERRADA_MANUALMENTE`). Quedan detrás de «Más acciones»
+ * para que la fila ocupe una o dos líneas; el día a día (estado y «Recibido») está en
+ * la columna «Estado» (`EstadoDeSolicitud`).
  */
 export function AccionesDeSolicitud({
   id,
   prioridad,
   recordarEl = null,
-  situacion = null,
-  soloRecibidoYEstado = false,
   alCambiar,
 }: {
   readonly id: string;
   readonly prioridad: Prioridad;
   /** 'AAAA-MM-DD' o null: con fecha, el menú de reagendar ofrece «Quitar recordatorio». */
   readonly recordarEl?: string | null;
-  readonly situacion?: ValorDeSituacion | null;
-  readonly soloRecibidoYEstado?: boolean;
   readonly alCambiar: () => void | Promise<void>;
 }) {
+  const [abierto, setAbierto] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const { ocupado, error, ejecutar } = useEscritura(alCambiar);
   const alternar = (siguiente: Panel) => setPanel((actual) => (actual === siguiente ? null : siguiente));
 
-  const recibidoYEstado = (
-    <>
-      <div className="flex flex-wrap gap-1.5">
-        <Boton
-          variante="primario"
-          icono={Check}
-          disabled={ocupado}
-          aria-expanded={panel === 'recibido'}
-          onClick={() => alternar('recibido')}
-        >
-          Recibido
-        </Boton>
-      </div>
-      {panel === 'recibido' && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-tinta-suave">Queda como entregada y sale de Pendientes.</p>
-          <div className="flex gap-1.5">
-            <Boton
-              variante="primario"
-              disabled={ocupado}
-              onClick={() => void ejecutar(() => cerrarSolicitud(id, 'ENTREGADA'))}
-            >
-              Confirmar recibido
-            </Boton>
-            <Boton variante="fantasma" disabled={ocupado} onClick={() => setPanel(null)}>
-              Volver
-            </Boton>
-          </div>
-        </div>
-      )}
-      <CampoSelect
-        id={`solicitud-${id}-situacion`}
-        etiqueta="Estado del seguimiento"
-        opciones={OPCIONES_DE_SITUACION}
-        value={situacion ?? ''}
-        disabled={ocupado}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-          void ejecutar(() =>
-            cambiarSituacionDeSolicitud(id, (e.target.value || null) as ValorDeSituacion | null),
-          )
-        }
-      />
-    </>
-  );
-
-  if (soloRecibidoYEstado) {
-    return (
-      <div className="flex flex-col gap-2">
-        {recibidoYEstado}
-        <ErrorDeAccion error={error} />
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-2">
-      {recibidoYEstado}
-      <CampoSelect
-        id={`solicitud-${id}-prioridad`}
-        etiqueta="Cambiar prioridad"
-        opciones={OPCIONES_PRIORIDAD}
-        value={prioridad}
-        disabled={ocupado}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-          void ejecutar(() => cambiarPrioridadDeSolicitud(id, { prioridad: e.target.value as Prioridad }))
-        }
-      />
-      <div className="flex flex-wrap gap-1.5">
-        <Boton icono={CalendarClock} disabled={ocupado} aria-expanded={panel === 'reagendar'} onClick={() => alternar('reagendar')}>
-          Reagendar
-        </Boton>
-        <Boton icono={X} disabled={ocupado} aria-expanded={panel === 'cerrar'} onClick={() => alternar('cerrar')}>
-          Cerrar
+      <div>
+        <Boton
+          icono={MoreHorizontal}
+          aria-expanded={abierto}
+          onClick={() => {
+            setAbierto((actual) => !actual);
+            setPanel(null);
+          }}
+        >
+          Más acciones
         </Boton>
       </div>
-
-      {panel === 'reagendar' && (
-        <MenuDeReagendar
-          idCampo={`solicitud-${id}-fecha`}
-          ocupado={ocupado}
-          alElegir={(fecha) =>
-            void ejecutar(() => cambiarPrioridadDeSolicitud(id, { recordarEl: fecha })).then((ok) => ok && setPanel(null))
-          }
-          alQuitar={
-            recordarEl
-              ? () => void ejecutar(() => cambiarPrioridadDeSolicitud(id, { recordarEl: null })).then((ok) => ok && setPanel(null))
-              : undefined
-          }
-        />
-      )}
-
-      {panel === 'cerrar' && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-tinta-suave">
-            Queda «Cerrada a mano» y deja de contar como pendiente.
-          </p>
-          <div className="flex gap-1.5">
-            <Boton
-              variante="primario"
-              disabled={ocupado}
-              onClick={() => void ejecutar(() => cerrarSolicitud(id, 'CERRADA_MANUALMENTE'))}
-            >
-              Confirmar cierre
+      {abierto && (
+        <>
+          <CampoSelect
+            id={`solicitud-${id}-prioridad`}
+            etiqueta="Cambiar prioridad"
+            opciones={OPCIONES_PRIORIDAD}
+            value={prioridad}
+            disabled={ocupado}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+              void ejecutar(() => cambiarPrioridadDeSolicitud(id, { prioridad: e.target.value as Prioridad }))
+            }
+          />
+          <div className="flex flex-wrap gap-1.5">
+            <Boton icono={CalendarClock} disabled={ocupado} aria-expanded={panel === 'reagendar'} onClick={() => alternar('reagendar')}>
+              Reagendar
             </Boton>
-            <Boton variante="fantasma" disabled={ocupado} onClick={() => setPanel(null)}>
-              Volver
+            <Boton icono={X} disabled={ocupado} aria-expanded={panel === 'cerrar'} onClick={() => alternar('cerrar')}>
+              Cerrar
             </Boton>
           </div>
-        </div>
-      )}
 
+          {panel === 'reagendar' && (
+            <MenuDeReagendar
+              idCampo={`solicitud-${id}-fecha`}
+              ocupado={ocupado}
+              alElegir={(fecha) =>
+                void ejecutar(() => cambiarPrioridadDeSolicitud(id, { recordarEl: fecha })).then((ok) => ok && setPanel(null))
+              }
+              alQuitar={
+                recordarEl
+                  ? () => void ejecutar(() => cambiarPrioridadDeSolicitud(id, { recordarEl: null })).then((ok) => ok && setPanel(null))
+                  : undefined
+              }
+            />
+          )}
+
+          {panel === 'cerrar' && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-tinta-suave">
+                Queda «Cerrada a mano» y deja de contar como pendiente.
+              </p>
+              <div className="flex gap-1.5">
+                <Boton
+                  variante="primario"
+                  disabled={ocupado}
+                  onClick={() => void ejecutar(() => cerrarSolicitud(id, 'CERRADA_MANUALMENTE'))}
+                >
+                  Confirmar cierre
+                </Boton>
+                <Boton variante="fantasma" disabled={ocupado} onClick={() => setPanel(null)}>
+                  Volver
+                </Boton>
+              </div>
+            </div>
+          )}
+        </>
+      )}
       <ErrorDeAccion error={error} />
     </div>
   );

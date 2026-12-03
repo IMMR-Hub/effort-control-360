@@ -331,8 +331,10 @@ describe('pestaña Pendientes', () => {
     });
 
     const filaDeLaSolicitud = filaDe('Documentación 2026-11');
-    // A una solicitud de cliente solo se le reagenda o se la cierra.
+    // A una solicitud de cliente solo se le reagenda o se la cierra (detrás de «Más acciones»).
     expect(within(filaDeLaSolicitud).queryByRole('button', { name: 'Tildar' })).not.toBeInTheDocument();
+    expect(within(filaDeLaSolicitud).queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
+    await usuario.click(within(filaDeLaSolicitud).getByRole('button', { name: 'Más acciones' }));
     expect(within(filaDeLaSolicitud).getByRole('button', { name: 'Cerrar' })).toBeVisible();
     await usuario.click(within(filaDeLaSolicitud).getByRole('button', { name: 'Reagendar' }));
     await usuario.click(within(filaDeLaSolicitud).getByRole('button', { name: 'En 3 días' }));
@@ -625,6 +627,7 @@ describe('ajustes de la revisión final', () => {
     const antes = mock.llamadasA('GET /api/v1/seguimiento/pendientes').length;
 
     const fila = filaDe('Documentación 2026-11 de GARSO S.A.');
+    await usuario.click(within(fila).getByRole('button', { name: 'Más acciones' }));
     await usuario.selectOptions(within(fila).getByLabelText('Cambiar prioridad'), 'CRITICA');
 
     await waitFor(() =>
@@ -789,6 +792,7 @@ describe('quitar recordatorio, corregir datos y nombre del cliente (2026-11-27)'
     expect(cuerpoDe('PATCH /api/v1/seguimiento/pedidos-equipo/p1')).toEqual({ accion: 'reagendar', recordarEl: null });
 
     const filaSol = filaDe('Documentación 2026-11');
+    await usuario.click(within(filaSol).getByRole('button', { name: 'Más acciones' }));
     await usuario.click(within(filaSol).getByRole('button', { name: 'Reagendar' }));
     await usuario.click(within(filaSol).getByRole('button', { name: 'Quitar recordatorio' }));
     await waitFor(() => expect(mock.llamadasA('PATCH /api/v1/seguimiento/solicitudes/sol-1/prioridad')).toHaveLength(1));
@@ -1162,7 +1166,7 @@ describe('«Recibido» y «Estado» de los pedidos a clientes (2026-12-03)', () 
     await montar();
     const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
 
-    await usuario.click(within(fila).getByRole('button', { name: 'Recibido' }));
+    await usuario.selectOptions(within(fila).getByLabelText('Estado del seguimiento'), 'Recibido');
     expect(within(fila).getByText('Queda como entregada y sale de Pendientes.')).toBeVisible();
     expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/cerrar')).toHaveLength(0);
     await usuario.click(within(fila).getByRole('button', { name: 'Confirmar recibido' }));
@@ -1182,13 +1186,16 @@ describe('«Recibido» y «Estado» de los pedidos a clientes (2026-12-03)', () 
 
     const selector = within(fila).getByLabelText('Estado del seguimiento');
     expect([...(selector as HTMLSelectElement).options].map((o) => o.text)).toEqual([
-      'Sin estado', 'En espera', 'Va a traer', 'Retirar', 'No contesta',
+      'Sin entregar', 'En espera', 'Va a traer', 'Retirar', 'No contesta', 'Recibido',
     ]);
+    // Un solo control de estado por fila: ni botón «Recibido» suelto ni cartel repetido.
+    expect(within(fila).queryByRole('button', { name: 'Recibido' })).not.toBeInTheDocument();
+    expect(within(fila).getAllByText('Sin entregar')).toHaveLength(1);
     await usuario.selectOptions(selector, 'Va a traer');
     await waitFor(() => expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/situacion')).toHaveLength(1));
     expect(cuerpoDe('POST /api/v1/solicitudes-documentacion/sol-1/situacion')).toEqual({ situacion: 'VA_A_TRAER' });
 
-    await usuario.selectOptions(within(fila).getByLabelText('Estado del seguimiento'), 'Sin estado');
+    await usuario.selectOptions(within(fila).getByLabelText('Estado del seguimiento'), 'Sin entregar');
     await waitFor(() => expect(mock.llamadasA('POST /api/v1/solicitudes-documentacion/sol-1/situacion')).toHaveLength(2));
     expect(cuerpoDe('POST /api/v1/solicitudes-documentacion/sol-1/situacion', 1)).toEqual({ situacion: null });
   });
@@ -1207,6 +1214,22 @@ describe('«Recibido» y «Estado» de los pedidos a clientes (2026-12-03)', () 
     expect(within(fila).getByText('Va a traer · Ariana Campos, 03/12')).toBeVisible();
   });
 
+  it('con el selector, el estado elegido se ve en la fila con quién y cuándo, sin repetirlo', async () => {
+    mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
+      bandeja([
+        unItem({
+          ...unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.'),
+          situacion: { valor: 'VA_A_TRAER', en: '2026-12-03T13:00:00.000Z', porNombre: 'Ariana Campos' },
+        }),
+      ]),
+    );
+    await montar();
+    const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
+    expect(within(fila).getByLabelText('Estado del seguimiento')).toHaveValue('VA_A_TRAER');
+    expect(within(fila).getByText('Ariana Campos, 03/12')).toBeVisible();
+    expect(within(fila).queryByText(/Va a traer ·/)).not.toBeInTheDocument();
+  });
+
   it('con la marca, un responsable ve solo «Recibido» y «Estado» en las solicitudes, y nada en los pedidos del equipo', async () => {
     mock.mockDeRuta('GET /api/v1/seguimiento/pendientes', () =>
       bandeja([unItem({ solicitanteUsuarioId: 'u-ana' }), unaSolicitud('sol-1', 'cli-garso', 'GARSO S.A.')]),
@@ -1214,8 +1237,8 @@ describe('«Recibido» y «Estado» de los pedidos a clientes (2026-12-03)', () 
     await montar({ rol: 'responsable', enviaRecordatorios: true });
     const fila = (await screen.findByText('Documentación 2026-11 de GARSO S.A.')).closest('tr')!;
 
-    expect(within(fila).getByRole('button', { name: 'Recibido' })).toBeVisible();
     expect(within(fila).getByLabelText('Estado del seguimiento')).toBeVisible();
+    expect(within(fila).queryByRole('button', { name: 'Más acciones' })).not.toBeInTheDocument();
     expect(within(fila).queryByRole('button', { name: 'Reagendar' })).not.toBeInTheDocument();
     expect(within(fila).queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
     expect(within(fila).queryByLabelText('Cambiar prioridad')).not.toBeInTheDocument();

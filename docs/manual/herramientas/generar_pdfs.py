@@ -495,8 +495,8 @@ def _armar_manual():
          "Solo tres cosas: cargar <b>sus propias horas</b>, apretar <b>«Actualizar ahora»</b> (en Faltantes), que "
          "trae lo nuevo de OneDrive y recalcula, y mandar <b>sus propias consultas</b> a dirección (entre ellas, "
          "<b>«Pedir No aplica»</b> en Vencimientos). Todo lo demás es de lectura. Quien tenga la marca «Manda recordatorios a clientes» también registra los "
-         "recordatorios por WhatsApp que manda y, en Pendientes, marca <b>«Recibido»</b> y el <b>«Estado del "
-         "seguimiento»</b> de los pedidos de documentación. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
+         "recordatorios por WhatsApp que manda y, en Pendientes, marca el <b>«Estado»</b> de los pedidos de "
+         "documentación, incluido <b>«Recibido»</b>. En Seguimiento → Equipo ve <b>solo sus propios pedidos</b> y las respuestas, nunca las "
          "notas internas de dirección. Puede contestar en sus consultas mientras están abiertas o en curso."],
     ], [4.4, 4.4, 8.6]))
     h.append(Spacer(1, 6))
@@ -585,21 +585,22 @@ def _armar_manual():
             "prioridad (Crítica, Alta, Media, Baja), después lo que tiene el recordatorio vencido, después lo más viejo.",
             "Columnas: «Tipo» (Equipo o Cliente), «Prioridad», «De quién», «Asunto», «Recordar el», «Estado» y "
             "«Antigüedad». Una fila con el recordatorio de hoy o de antes se resalta y dice <b>«Vencido»</b>. En los "
-            "pedidos a clientes, debajo del estado se lee en qué quedó el seguimiento, quién lo puso y el día "
-            "(por ejemplo «Va a traer · Ariana Campos, 03/12»).",
+            "pedidos a clientes, la columna «Estado» es un solo selector, y debajo se lee quién lo puso y el día "
+            "(por ejemplo «Ariana Campos, 03/12»).",
             "Arriba, el resumen: cuántos abiertos, cuántos críticos y cuántos con el recordatorio vencido. Filtros: "
             "«Cliente», «Colaborador» (solo dirección), «Tipo» y «Prioridad».",
         ],
         ["Dirección, en cada fila: <b>«Tildar»</b> (hecho), <b>«Reagendar»</b>, <b>«Cancelar»</b>, <b>«Derivar»</b> y "
          "<b>«Derivar a soporte»</b> en los pedidos del equipo (ver más abajo).",
-         "En los pedidos de documentación a clientes, primero <b>«Recibido»</b>: pide confirmar («Queda como "
-         "entregada y sale de Pendientes.») y la marca como entregada. Debajo, <b>«Estado del seguimiento»</b>: "
-         "«En espera», «Va a traer», «Retirar» o «No contesta» («Sin estado» lo quita). El estado solo anota en qué "
-         "quedó: no cierra el pedido, no cambia la prioridad ni los avisos y no le manda nada a nadie. Dirección "
-         "tiene además «Cambiar prioridad», «Reagendar» y «Cerrar» (lo deja «Cerrada a mano», para cuando se decide "
-         "no insistir más).",
-         "«Recibido» y «Estado del seguimiento» también los usa quien tenga la marca «Manda recordatorios a "
-         "clientes» (la da dirección en Equipo → Editar). Esa persona no ve las otras acciones."],
+         "En los pedidos de documentación a clientes, la columna <b>«Estado»</b> es un solo selector con "
+         "«Sin entregar» (o el estado que ya puso el sistema), «En espera», «Va a traer», «Retirar», «No contesta» y "
+         "<b>«Recibido»</b>. Elegir «Recibido» pide confirmar («Queda como entregada y sale de Pendientes.») y la "
+         "marca como entregada. Los demás solo anotan en qué quedó: no cierran el pedido, no cambian la prioridad "
+         "ni los avisos y no le mandan nada a nadie; volver a la primera opción lo quita.",
+         "Dirección tiene además, en la columna «Acciones», el botón <b>«Más acciones»</b>: «Cambiar prioridad», "
+         "«Reagendar» y «Cerrar» (lo deja «Cerrada a mano», para cuando se decide no insistir más).",
+         "El selector de «Estado» también lo usa quien tenga la marca «Manda recordatorios a clientes» (la da "
+         "dirección en Equipo → Editar). Esa persona no ve «Más acciones»."],
         "«Recordar el» es solo una marca en esta pantalla: no manda ningún aviso, ni por correo ni por WhatsApp.")
 
     h.append(P("Seguimiento → Equipo: los pedidos de los colaboradores", "h1"))
@@ -989,7 +990,7 @@ def _armar_manual():
         ("Un comprobante tiene una diferencia de pocos guaraníes. ¿Es un problema?", "Si la diferencia es de hasta 20 guaraníes, el sistema la toma como redondeo del proveedor y no la cuenta como riesgo de multa. Si pasa de 20 guaraníes (21 o más), te avisa y una persona de dirección decide qué hacer con ese comprobante. Lo que queda dentro de los 20 guaraníes no se borra: sigue guardado, solo deja de contar como riesgo."),
         ("En Seguimiento, ¿«Recordar el» le manda un aviso a alguien?", "No. «Recordar el» es solo una marca en esa pantalla y nada más. No manda ningún correo ni mensaje, ni a vos ni al cliente."),
         ("Toco «Editar» (o «Nuevo usuario», «Nuevo cliente») y no pasa nada.", "El formulario se abre debajo de la tabla. Desde el 03/12/2026 la pantalla baja sola hasta él y deja el cursor en el primer campo; si igual no lo ves, bajá hasta el final de la pantalla. Pasa en Equipo, Clientes, Reglas y Vencimientos."),
-        ("¿Cómo marco que un cliente ya trajo la documentación?", "En Seguimiento → Pendientes, en la fila de su pedido de documentación, tocá «Recibido» y confirmá. Sale de Pendientes y queda como entregada, con tu nombre y la hora en la bitácora. Si todavía no la trajo pero ya sabés en qué quedó, elegí el «Estado del seguimiento»: «En espera», «Va a traer», «Retirar» o «No contesta». Lo pueden hacer dirección y quien tenga la marca «Manda recordatorios a clientes»."),
+        ("¿Cómo marco que un cliente ya trajo la documentación?", "En Seguimiento → Pendientes, en la fila de su pedido de documentación, abrí el selector de la columna «Estado», elegí «Recibido» y confirmá. Sale de Pendientes y queda como entregada, con tu nombre y la hora en la bitácora. Si todavía no la trajo pero ya sabés en qué quedó, elegí en ese mismo selector «En espera», «Va a traer», «Retirar» o «No contesta». Lo pueden hacer dirección y quien tenga la marca «Manda recordatorios a clientes»."),
         ("¿Dónde registro que hablé con un cliente?", "En Seguimiento → Clientes tocá la fila del cliente: abajo aparece su historial con «Registrar contacto» (vía, si respondió y un resumen). Si le mandaste el recordatorio con el botón «WhatsApp» y contestaste «Sí, lo mandé», ya quedó registrado solo. Registrar contactos es de dirección; el recordatorio por WhatsApp, también de quien tenga la marca «Manda recordatorios a clientes»."),
         ("¿El sistema manda solo los WhatsApp a los clientes?", "Todavía no. Hoy el botón «WhatsApp» abre el mensaje escrito y lo mandás vos. El envío automático se va a activar cuando estén cargados los teléfonos de los clientes, EFFORT tenga su número habilitado en WhatsApp Business y Daniel lo autorice."),
         ("¿Puedo cambiar el texto del recordatorio antes de mandarlo?", "Sí. El botón «WhatsApp» deja el mensaje escrito en la casilla de WhatsApp, pero no lo envía: podés corregirlo, agregarle algo o borrarlo y escribir otro antes de apretar enviar."),

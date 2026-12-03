@@ -41,7 +41,7 @@ import {
   sufijoDeColaborador,
   useFiltroDeColaborador,
 } from '../../ui/FiltroDeColaborador.js';
-import { AccionesDePedido, AccionesDeSolicitud } from './AccionesRapidas.js';
+import { AccionesDePedido, AccionesDeSolicitud, EstadoDeSolicitud } from './AccionesRapidas.js';
 import {
   ETIQUETA_PRIORIDAD,
   OPCIONES_PRIORIDAD,
@@ -171,7 +171,7 @@ export default function Pendientes({
   );
   const filtrado = visibles.length !== datos.items.length;
   const clienteFiltrado = nombreDelClienteFiltrado(filtroDeCliente, clientes);
-  const columnas = puedeMarcarSolicitudes ? 8 : 7;
+  const columnas = puedeEscribir ? 8 : 7;
 
   return (
     <div className="space-y-5">
@@ -242,7 +242,7 @@ export default function Pendientes({
               <Th>Recordar el</Th>
               <Th>Estado</Th>
               <Th>Antigüedad</Th>
-              {puedeMarcarSolicitudes && <Th>Acciones</Th>}
+              {puedeEscribir && <Th>Acciones</Th>}
             </tr>
           </thead>
           <tbody>
@@ -281,23 +281,42 @@ export default function Pendientes({
                     )}
                   </Td>
                   <Td>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <Badge tono={estado.tono}>{estado.texto}</Badge>
-                      {puedeEscribir && item.tipo === 'EQUIPO' && item.esperaRespuesta && (
-                        <Badge tono="critico" conIcono={false}>Sin responder</Badge>
-                      )}
-                    </span>
-                    {item.situacion && (
-                      <span className="mt-1 block text-xs text-tinta-suave">
-                        {`${TEXTO_DE_SITUACION[item.situacion.valor]} · ${item.situacion.porNombre}, ${diaYMes(item.situacion.en)}`}
-                      </span>
+                    {item.tipo === 'CLIENTE' && puedeMarcarSolicitudes ? (
+                      <>
+                        <EstadoDeSolicitud
+                          id={item.id}
+                          textoSinEstado={estado.texto}
+                          situacion={item.situacion?.valor ?? null}
+                          alCambiar={recargar}
+                        />
+                        {item.situacion && (
+                          <span className="mt-1 block text-xs text-tinta-suave">
+                            {`${item.situacion.porNombre}, ${diaYMes(item.situacion.en)}`}
+                            {item.estado !== 'ABIERTA' && ` · ${estado.texto}`}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <Badge tono={estado.tono}>{estado.texto}</Badge>
+                          {puedeEscribir && item.tipo === 'EQUIPO' && item.esperaRespuesta && (
+                            <Badge tono="critico" conIcono={false}>Sin responder</Badge>
+                          )}
+                        </span>
+                        {item.situacion && (
+                          <span className="mt-1 block text-xs text-tinta-suave">
+                            {`${TEXTO_DE_SITUACION[item.situacion.valor]} · ${item.situacion.porNombre}, ${diaYMes(item.situacion.en)}`}
+                          </span>
+                        )}
+                      </>
                     )}
                   </Td>
                   <Td className="whitespace-nowrap text-tinta-suave">{antiguedad(item.creadoEn, ahora)}</Td>
-                  {puedeMarcarSolicitudes && (
+                  {puedeEscribir && (
                     <Td>
                       {item.tipo === 'EQUIPO' ? (
-                        puedeEscribir && <AccionesDePedido
+                        <AccionesDePedido
                           id={item.id}
                           estado={item.estado as EstadoDePedido}
                           derivadoASoporte={item.derivadoASoporte}
@@ -310,8 +329,6 @@ export default function Pendientes({
                           id={item.id}
                           prioridad={item.prioridad}
                           recordarEl={item.recordarEl}
-                          situacion={item.situacion?.valor ?? null}
-                          soloRecibidoYEstado={!puedeEscribir}
                           alCambiar={recargar}
                         />
                       )}
