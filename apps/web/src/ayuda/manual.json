@@ -1343,6 +1343,9 @@
     "8-preguntas-frecuentes-un-comprobante-tiene-una-diferencia-de-pocos-guaranies-es-un-problema",
     "8-preguntas-frecuentes-en-seguimiento-recordar-el-le-manda-un-aviso-a-alguien",
     "8-preguntas-frecuentes-toco-editar-o-nuevo-usuario-nuevo-cliente-y-no-pasa-nada",
+    "8-preguntas-frecuentes-donde-registro-que-hable-con-un-cliente",
+    "8-preguntas-frecuentes-el-sistema-manda-solo-los-whatsapp-a-los-clientes",
+    "8-preguntas-frecuentes-puedo-cambiar-el-texto-del-recordatorio-antes-de-mandarlo",
     "8-preguntas-frecuentes-necesito-pedirle-algo-a-direccion-como-lo-hago",
     "8-preguntas-frecuentes-el-panel-me-muestra-numeros-de-todos-los-clientes-puedo-ver-solo-uno"
    ]
@@ -1607,6 +1610,27 @@
    "tipo": "pregunta",
    "titulo": "Toco «Editar» (o «Nuevo usuario», «Nuevo cliente») y no pasa nada.",
    "texto": "El formulario se abre debajo de la tabla. Desde el 03/12/2026 la pantalla baja sola hasta él y deja el cursor en el primer campo; si igual no lo ves, bajá hasta el final de la pantalla. Pasa en Equipo, Clientes, Reglas y Vencimientos."
+  },
+  {
+   "id": "8-preguntas-frecuentes-donde-registro-que-hable-con-un-cliente",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "¿Dónde registro que hablé con un cliente?",
+   "texto": "En Seguimiento → Clientes tocá la fila del cliente: abajo aparece su historial con «Registrar contacto» (vía, si respondió y un resumen). Si le mandaste el recordatorio con el botón «WhatsApp» y contestaste «Sí, lo mandé», ya quedó registrado solo. Registrar contactos es de dirección; el recordatorio por WhatsApp, también de quien tenga la marca «Manda recordatorios a clientes»."
+  },
+  {
+   "id": "8-preguntas-frecuentes-el-sistema-manda-solo-los-whatsapp-a-los-clientes",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "¿El sistema manda solo los WhatsApp a los clientes?",
+   "texto": "Todavía no. Hoy el botón «WhatsApp» abre el mensaje escrito y lo mandás vos. El envío automático se va a activar cuando estén cargados los teléfonos de los clientes, EFFORT tenga su número habilitado en WhatsApp Business y Daniel lo autorice."
+  },
+  {
+   "id": "8-preguntas-frecuentes-puedo-cambiar-el-texto-del-recordatorio-antes-de-mandarlo",
+   "seccionId": "8-preguntas-frecuentes",
+   "tipo": "pregunta",
+   "titulo": "¿Puedo cambiar el texto del recordatorio antes de mandarlo?",
+   "texto": "Sí. El botón «WhatsApp» deja el mensaje escrito en la casilla de WhatsApp, pero no lo envía: podés corregirlo, agregarle algo o borrarlo y escribir otro antes de apretar enviar."
   },
   {
    "id": "8-preguntas-frecuentes-necesito-pedirle-algo-a-direccion-como-lo-hago",
